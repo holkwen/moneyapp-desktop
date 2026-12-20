@@ -29,6 +29,7 @@ The app opens the last file by itself. With **Remember on this PC**, it doesn't 
 - Accounts are on the **Overview** tab: **Add…** for a new one, **Correct balance…** if one is wrong.
 - Under **Categories > Edit categories**, every category has a group that decides what it counts as. Refunds lower your expenses, investments are counted apart, and transfers between your own accounts count as neither.
 - The app saves every change at once. If the phone changed the file meanwhile, the window shows it when you come back; F5 reads it again.
+- **Language:** the app follows your Windows language automatically (18 European languages supported). Use the language menu in the top-right toolbar to switch anytime.
 
 ## Comparing with the bank
 
@@ -49,6 +50,19 @@ Work from top to bottom until the difference at the top is zero, or the same as 
 ## Investments
 
 The app needs a rule for each broker; the [README](README.md#adding-a-broker) explains how to write one. Then open the transaction exports of your brokers on the **Investments** tab. **Save in my file…** moves them into your encrypted file, so the phone shows them, too. **New trade…** enters a purchase or sale that is not in an export yet; a later export replaces it.
+
+### Updating prices
+
+Live price fetching is off by default. To enable it, click **Price source…** on the **Investments** tab and enter one or more personal API keys (the dialog includes direct links to each provider's signup page):
+
+- **Finnhub** (free: 60 calls/min) — fast US stock prices, automatically converted to your file's currency using ECB rates.
+- **Twelve Data** (free: 800 calls/day, 8/min) — US stocks and some global exchanges, auto-paced by the app.
+- **EODHD** (free: 20 calls/day) — resolves ISINs directly, including European stocks, UCITS ETFs, ETCs, and mutual funds. You can set an in-app **Daily limit** (default `20`) so the app stops before exceeding your free quota.
+
+When multiple providers are configured, they are tried in order and only securities not found by an earlier provider fall through to the next. For a mixed US and European portfolio, configuring **Finnhub + EODHD (limit 20)** lets Finnhub update US stocks in seconds while reserving EODHD calls for European ETFs, funds, and stocks.
+
+- Click **Update prices** to refresh all holdings, or select specific rows in the table and click **Update N selected** to refresh only those.
+- The **Updated** and **Source** columns show when each holding's price was last refreshed and which provider supplied it.
 
 ## If something goes wrong
 

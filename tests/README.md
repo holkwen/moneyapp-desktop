@@ -7,6 +7,6 @@
 Nothing touches your own file or settings: every test gets throwaway files in `tests/out` and its own settings folder through `MONEYAPP_DESKTOP_SETTINGS`.
 
 - `desktop/`: `harness` import and charts, `newt` starting without data, `guidet` currency formats and guide pictures, `loct` UI localization across all 18 European languages, `bankt` bank check, `visat` cards, `rulet` files of unknown banks, `editt` editing, `catt` categories, `hellot` Windows Hello with a made-up key, as nobody can confirm in a test, `askt` the Ask tab with a made-up LM Studio, `invt` broker exports, `pricet` prices (made-up answers, no internet), `tradet` typed trades, `rect` broker data in the file
-- `phone/`: the phone app in a headless browser; `start-ui` is someone new without data and makes the pictures for the phone app's guide; `parity` compares its holdings with the desktop app's; `new-file` reads a file made on the PC
+- `phone/`: the phone app in a headless browser; `start-ui` is someone new without data and makes the pictures for the phone app's guide; `i18n-ui` checks UI localization across all 18 languages; `parity` compares its holdings with the desktop app's; `new-file` reads a file made on the PC
 
 Please never add real exports to this repository, not even shortened ones.
