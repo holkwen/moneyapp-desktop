@@ -28,6 +28,11 @@ class P {
     var offered = EntryChoice.For(l, "Giro", true).Select(c => c.Category).ToList(); Check("starter categories offered", offered.Contains("Groceries") && offered.Contains("Investments") && !offered.Contains("Salary"), string.Join(",", offered));
     var day = DateOnly.FromDateTime(DateTime.Today); foreach (var e in new NewEntry[] { new(day, 20, "Groceries", "", "Giro", "", ""), new(day, 5, "Refunds", "", "", "Giro", ""), new(day, 50, "Investments", "", "Giro", "", "") }) Check("saved " + e.Category, w.Apply([new(null, e)], "Saved"));
     l = F<Ledger>(w, "_ledger"); Check("groups count", l.Sum(l.Periods()[2], Flow.Expense) == 15 && l.Sum(l.Periods()[2], Flow.Investment) == 50 && l.Sum(l.Periods()[2], Flow.Income) == 0); Check("balance", l.Balances(day)["Giro"] == -1299.5m); w.Close();
-    var w2 = Open(); w2.OpenInitial(null); Check("opens by itself next time", F<Ledger>(w2, "_ledger") is { Entries.Count: 3 }); w2.Close(); File.Copy(path, Path.Combine(shots, "new-for-phone.moneyapp"), true); Console.WriteLine($"failures {fails}"); return fails;
+    var w2 = Open(); w2.OpenInitial(null); Check("opens by itself next time", F<Ledger>(w2, "_ledger") is { Entries.Count: 3 }); w2.Close(); File.Copy(path, Path.Combine(shots, "new-for-phone.moneyapp"), true);
+    L.Set("fr"); var fr = BackupFile.Load(path, Pw); var frOffered = EntryChoice.For(fr, "Giro", true).Select(c => c.Category).ToList();
+    Check("starter categories in the app's language", fr.Entries.Any(t => t.Category == "Courses") && frOffered.Contains("Investissements") && !frOffered.Contains("Groceries"), string.Join(",", frOffered));
+    Check("chosen category language wins", BackupFile.Load(path, Pw, "de").Entries.Any(t => t.Category == "Lebensmittel") && BackupFile.Load(path, Pw, "en").Entries.Any(t => t.Category == "Groceries"));
+    Check("same key in the file", fr.Categories.ToFile(new NewEntry(DateOnly.FromDateTime(DateTime.Today), 1, "Courses", "", "Giro", "", "")).Category == "Groceries"); L.Set("en");
+    Console.WriteLine($"failures {fails}"); return fails;
   }
 }

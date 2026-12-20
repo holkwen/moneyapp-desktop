@@ -71,7 +71,7 @@ try {
 
   // Live switch to Ukrainian and verify persistence across reload
   await ru.js("const sel = document.querySelector('#ui-language'); sel.value = 'uk'; sel.dispatchEvent(new Event('change', { bubbles: true }));");
-  await sleep(400);
+  for (let i = 0; i < 40; i++) { if (await ru.js("document.documentElement.lang === 'uk'")) break; await sleep(150); }
   const ukTitle = await ru.js("document.documentElement.lang + ':' + document.querySelector('h1').textContent");
   check("live switch to Ukrainian updates DOM", ukTitle.startsWith("uk:") && !ukTitle.endsWith(":Welcome"), ukTitle);
 

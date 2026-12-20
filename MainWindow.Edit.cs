@@ -11,7 +11,7 @@ public partial class MainWindow
     private readonly Stack<IReadOnlyList<Edit>> _undo = new();
     private DateTime _fileTime; // of the version shown
     private static readonly string LanguageFile = SettingsFile("language.txt");
-    private static readonly (string Code, string Name)[] Languages = [("", "Names as entered"), ("en", "English names"), ("de", "German names")];
+    private static readonly (string Code, string Name)[] Languages = [("", "Names as entered"), .. L.Languages.Select(l => (l.Code, l.Name))];
     private string _language = "";
 
     private bool CanEdit()

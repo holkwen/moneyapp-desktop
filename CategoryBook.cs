@@ -69,7 +69,9 @@ public sealed class CategoryBook
         foreach (var (parent, keys) in all) // two different categories never get the same shown name, or saving would mix them up
         {
             var (names, taken) = (new Dictionary<string, string>(), new HashSet<string>());
-            string Wanted(string k) => Info(parent.Length > 0 ? KeyOf(parent, k) : k).For(language) is { Length: > 0 } n ? n : k;
+            // the starter categories follow the app's language, unless a language was chosen or the user renamed them
+            string Wanted(string k) => Info(parent.Length > 0 ? KeyOf(parent, k) : k).For(language) is { Length: > 0 } n ? n
+                : parent.Length == 0 && NewFile.StarterName(k, language.Length > 0 ? language : L.Code) is { } s ? s : k;
             foreach (string k in keys.OrderBy(k => Wanted(k) != k).ThenBy(k => k, StringComparer.Ordinal))
             {
                 string name = taken.Contains(Wanted(k)) ? $"{Wanted(k)} ({k})" : Wanted(k);

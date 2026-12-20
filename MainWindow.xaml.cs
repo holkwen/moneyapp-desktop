@@ -78,6 +78,8 @@ public partial class MainWindow : Window
             Status.Text = L.T("Open a MoneyApp backup or AndroMoney CSV export, or drop one onto this window.");
             return;
         }
+        // the starter categories are shown in the app's language
+        if (_language.Length == 0 && _path != null && _password != null && BackupFile.IsBackup(_path) && !ReloadInPlace()) return;
         bool was = _busy;
         _busy = true;
         int flowIndex = FlowBox.SelectedIndex;

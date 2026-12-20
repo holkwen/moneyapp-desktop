@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Windows;
@@ -51,15 +51,43 @@ public sealed class NewFileWindow : FormWindow
 /// <summary>The contents of a new file.</summary>
 public static class NewFile
 {
+    // The first set of categories in every language of the app: English name|group|then one name per language after English in
+    // L.Languages. The same table is in MoneyApp\core.js; tests/phone/new-file.mjs checks that both agree.
+    // STARTER TABLE BEGIN
+    private const string StarterTable = """
+Groceries|expense|Lebensmittel|Courses|Alimentación|Spesa|Supermercado|Boodschappen|Zakupy spożywcze|Продукти|Potraviny|Matvaror|Dagligvarer|Dagligvarer|Ruokaostokset|Alimente|Élelmiszer|Τρόφιμα|Market
+Eating out|expense|Essen gehen|Restaurants|Restaurantes|Ristoranti|Restaurantes|Uit eten|Jedzenie na mieście|Кафе й ресторани|Stravování|Restaurang|Restaurant|Spise ute|Ravintolat|Restaurante|Étterem|Φαγητό έξω|Dışarıda yemek
+Housing|expense|Wohnen|Logement|Vivienda|Casa|Habitação|Wonen|Mieszkanie|Житло|Bydlení|Boende|Bolig|Bolig|Asuminen|Locuință|Lakhatás|Στέγαση|Konut
+Utilities|expense|Nebenkosten|Charges|Suministros|Utenze|Contas da casa|Vaste lasten|Media|Комунальні послуги|Energie|Driftkostnader|Forsyning|Strøm og avgifter|Sähkö ja vesi|Utilități|Rezsi|Λογαριασμοί|Faturalar
+Transport|expense|Verkehr|Transport|Transporte|Trasporti|Transportes|Vervoer|Transport|Транспорт|Doprava|Transport|Transport|Transport|Liikenne|Transport|Közlekedés|Μετακινήσεις|Ulaşım
+Health|expense|Gesundheit|Santé|Salud|Salute|Saúde|Gezondheid|Zdrowie|Здоров'я|Zdraví|Hälsa|Sundhed|Helse|Terveys|Sănătate|Egészség|Υγεία|Sağlık
+Clothing|expense|Kleidung|Vêtements|Ropa|Abbigliamento|Vestuário|Kleding|Odzież|Одяг|Oblečení|Kläder|Tøj|Klær|Vaatteet|Îmbrăcăminte|Ruházat|Ένδυση|Giyim
+Children|expense|Kinder|Enfants|Hijos|Figli|Filhos|Kinderen|Dzieci|Діти|Děti|Barn|Børn|Barn|Lapset|Copii|Gyerekek|Παιδιά|Çocuklar
+Leisure|expense|Freizeit|Loisirs|Ocio|Tempo libero|Lazer|Vrije tijd|Rozrywka|Дозвілля|Volný čas|Fritid|Fritid|Fritid|Vapaa-aika|Timp liber|Szabadidő|Ψυχαγωγία|Eğlence
+Travel|expense|Reisen|Voyages|Viajes|Viaggi|Viagens|Reizen|Podróże|Подорожі|Cestování|Resor|Rejser|Reiser|Matkat|Călătorii|Utazás|Ταξίδια|Seyahat
+Subscriptions|expense|Abos|Abonnements|Suscripciones|Abbonamenti|Assinaturas|Abonnementen|Subskrypcje|Підписки|Předplatné|Prenumerationer|Abonnementer|Abonnementer|Tilaukset|Abonamente|Előfizetések|Συνδρομές|Abonelikler
+Gifts|expense|Geschenke|Cadeaux|Regalos|Regali|Presentes|Cadeaus|Prezenty|Подарунки|Dárky|Presenter|Gaver|Gaver|Lahjat|Cadouri|Ajándékok|Δώρα|Hediyeler
+Other|expense|Sonstiges|Autres|Otros|Altro|Outros|Overig|Inne|Інше|Ostatní|Övrigt|Andet|Annet|Muut|Altele|Egyéb|Άλλα|Diğer
+Salary|income|Gehalt|Salaire|Nómina|Stipendio|Salário|Salaris|Wynagrodzenie|Зарплата|Mzda|Lön|Løn|Lønn|Palkka|Salariu|Fizetés|Μισθός|Maaş
+Interest|income|Zinsen|Intérêts|Intereses|Interessi|Juros|Rente|Odsetki|Відсотки|Úroky|Ränta|Renter|Renter|Korot|Dobânzi|Kamat|Τόκοι|Faiz
+Other income|income|Sonstige Einnahmen|Autres revenus|Otros ingresos|Altre entrate|Outros rendimentos|Overige inkomsten|Inne przychody|Інші доходи|Ostatní příjmy|Övriga inkomster|Anden indkomst|Andre inntekter|Muut tulot|Alte venituri|Egyéb bevétel|Άλλα έσοδα|Diğer gelirler
+Refunds|refund|Erstattungen|Remboursements|Reembolsos|Rimborsi|Reembolsos|Terugbetalingen|Zwroty|Повернення|Vratky|Återbetalningar|Refusioner|Refusjoner|Palautukset|Rambursări|Visszatérítések|Επιστροφές|İadeler
+Investments|investment|Geldanlage|Investissements|Inversiones|Investimenti|Investimentos|Beleggingen|Inwestycje|Інвестиції|Investice|Investeringar|Investeringer|Investeringer|Sijoitukset|Investiții|Befektetések|Επενδύσεις|Yatırımlar
+Transfer|transfer|Umbuchung|Virement|Transferencia|Trasferimento|Transferência|Overboeking|Przelew|Переказ|Převod|Överföring|Overførsel|Overføring|Siirto|Transfer|Átvezetés|Μεταφορά|Transfer
+""";
+    // STARTER TABLE END
+
+    private static readonly string[][] StarterRows = StarterTable.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(l => l.Split('|')).ToArray();
+
     /// <summary>The same categories as on the phone. Without a time of change, so anything the user changes on another device wins.</summary>
-    private static readonly (string Name, string Group, string German)[] Starter =
-    [
-        ("Groceries", "expense", "Lebensmittel"), ("Eating out", "expense", "Essen gehen"), ("Housing", "expense", "Wohnen"), ("Utilities", "expense", "Nebenkosten"),
-        ("Transport", "expense", "Verkehr"), ("Health", "expense", "Gesundheit"), ("Clothing", "expense", "Kleidung"), ("Children", "expense", "Kinder"),
-        ("Leisure", "expense", "Freizeit"), ("Travel", "expense", "Reisen"), ("Subscriptions", "expense", "Abos"), ("Gifts", "expense", "Geschenke"), ("Other", "expense", "Sonstiges"),
-        ("Salary", "income", "Gehalt"), ("Interest", "income", "Zinsen"), ("Other income", "income", "Sonstige Einnahmen"),
-        ("Refunds", "refund", "Erstattungen"), ("Investments", "investment", "Geldanlage"), ("Transfer", "transfer", "Umbuchung"),
-    ];
+    private static readonly (string Name, string Group, string German)[] Starter = StarterRows.Select(r => (r[0], r[1], r[2])).ToArray();
+
+    private static readonly Dictionary<string, Dictionary<string, string>> StarterNames = StarterRows.ToDictionary(r => r[0],
+        r => L.Languages.Select((l, i) => (l.Code, Name: i == 0 ? r[0] : r[i + 1])).ToDictionary(x => x.Code, x => x.Name));
+
+    /// <summary>A starter category's name in a language, or null if the category is not one of them.</summary>
+    public static string? StarterName(string category, string language) =>
+        StarterNames.TryGetValue(category, out var names) && names.TryGetValue(language, out var name) ? name : null;
 
     public static JsonObject Create(string currency, string account, decimal balance, string modified) => new()
     {

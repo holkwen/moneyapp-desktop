@@ -6,3 +6,15 @@ assert.deepEqual(d.categories, core.STARTER); console.log("ok   same starter cat
 assert.deepEqual(core.totals(d.entries, "", d.categories), { income: 0, expense: 1500, investment: 5000 }); assert.equal(core.balances(d.entries).get("Giro"), -129950); console.log("ok   same totals");
 assert.equal(core.differences(core.merge(d, core.bundle("EUR", [], {}, core.STARTER)), d), 0); console.log("ok   merges with a phone that is new, too");
 assert.deepEqual(/Currencies = \[(.*?)\]/.exec(readFileSync(source, "utf8"))[1].replaceAll('"', "").split(", "), core.CURRENCIES); console.log("ok   same currencies");
+const table = text => /STARTER TABLE BEGIN[\s\S]*?\n(Groceries\|[\s\S]*?)\r?\n[^\n]*(?:"""|`)/.exec(text)[1].replaceAll("\r", "").trim();
+assert.equal(table(readFileSync(source, "utf8")), table(readFileSync(new URL("../../../MoneyApp/core.js", import.meta.url), "utf8"))); console.log("ok   same starter names in all languages");
+const codes = core.LANGUAGES.slice(1).map(([c]) => c);
+for (const c of codes) {
+  const names = Object.keys(core.STARTER).map(k => core.STARTER_NAMES[k][c]);
+  assert.ok(names.every(n => n && n.trim() === n), c); assert.equal(new Set(names).size, names.length, `${c}: two starter categories with one name`);
+}
+console.log(`ok   starter categories named in ${codes.length} languages`);
+const shown = (language, app) => Object.keys(core.STARTER).map(core.labels([], core.STARTER, language, app).category);
+assert.equal(shown("", "fr")[0], "Courses"); assert.equal(shown("de", "fr")[0], "Lebensmittel"); assert.equal(shown("en", "pl")[0], "Groceries");
+assert.equal(core.labels([], { ...core.STARTER, Groceries: { ...core.STARTER.Groceries, names: { "": "Food shop" } } }, "", "fr").category("Groceries"), "Food shop");
+console.log("ok   starter categories follow the app's language unless renamed");
