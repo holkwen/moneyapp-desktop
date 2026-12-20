@@ -38,7 +38,8 @@ class P { static int fails; static void Check(string n, bool ok, object? i = nul
       ((TabControl)w.FindName("Tabs")).SelectedIndex = 0; Shot(dark ? "wealth-dark" : "wealth-light");
       decimal kept = now.Wealth(ledger).Total; foreach (var (n, f) in new (string, Func<HttpRequestMessage, HttpResponseMessage>)[] { ("offline", _ => throw new HttpRequestException("No connection")), ("timeout", _ => throw new TaskCanceledException()), ("blocked", _ => R("", 429)), ("quota 402", _ => R("", 402)), ("changed service", _ => R("<html>")) }) { PriceService.Connection = () => new RouteFake(f); run = w.UpdatePrices(); Wait(run); Check($"{n}: reported, old prices kept", run.Result != null && now.Wealth(ledger).Total == kept && ((Button)w.FindName("PricesButton")).IsEnabled, run.Result); }
       w.Close(); }
-    // BYOK providers: EODHD cache, EOD fallback, USD->EUR FX, Twelve Data + OpenFIGI, Finnhub + OpenFIGI
+    // BYOK providers: EODHD cache, EOD fallback, USD->EUR FX, Twelve Data + OpenFIGI, Finnhub + OpenFIGI + ECB FX, multi-provider fallback & EODHD daily limit
+    PriceService.PaceRequests = false;
     Dictionary<string, Price> FetchSync(string isin) { var t = PriceService.Fetch([isin], _ => { }); Wait(t); return t.Result; }
     Money.Use("EUR");
     PriceService.SaveSources(["eodhd:demo-key"]);
@@ -80,14 +81,26 @@ class P { static int fails; static void Check(string n, bool ok, object? i = nul
     got = FetchSync("US0378331005");
     Check("twelvedata + openfigi fetches USD", got.TryGetValue("US0378331005", out var tp) && tp.Value == 234.50m && tp.Currency == "USD" && tp.Source == "Twelve Data");
 
-    PriceService.SaveSources(["finnhub:fh-key"]);
-    rf = new RouteFake(r => R("""{"c":235.10,"t":1766088000}"""));
-    PriceService.Connection = () => rf;
-    got = FetchSync("US0378331005");
-    Check("finnhub uses cached OpenFIGI ticker", got.TryGetValue("US0378331005", out var fp) && fp.Value == 235.10m && fp.Source == "Finnhub" && rf.Seen.Count == 1, rf.Seen.Count);
+    // Multi-provider fallback in EUR: Finnhub + Frankfurter FX for US stock, EODHD fallback for EU ETF, and EODHD daily limit respected
     Money.Use("EUR");
-    got = FetchSync("US0378331005");
-    Check("finnhub skipped for non-USD file", got.Count == 0);
+    int usedBefore = PriceService.UsedToday("eodhd");
+    PriceService.SaveSources(["finnhub:fh-key", $"eodhd:demo-key|limit={usedBefore + 2}"]);
+    Check("multi-provider active name", PriceService.ActiveName == "Finnhub, EODHD", PriceService.ActiveName);
+    rf = new RouteFake(r => r.RequestUri!.Host == "api.openfigi.com"
+      ? R("""[{"data":[{"ticker":"EUNL","exchCode":"GY"}]},{"data":[{"ticker":"EUN2","exchCode":"GY"}]}]""")
+      : r.RequestUri.Host == "finnhub.io"
+        ? R("""{"c":200.00,"t":1766088000}""")
+        : r.RequestUri.Host == "api.frankfurter.dev"
+          ? R("""{"base":"USD","rates":{"EUR":0.92}}""")
+          : r.RequestUri.AbsolutePath.StartsWith("/api/search/")
+            ? R("""[{"Code":"EUNL","Exchange":"XETRA","Currency":"EUR","ISIN":"IE00B4L5Y984"}]""")
+            : R("""{"code":"EUNL.XETRA","close":101.20,"timestamp":1766088000}"""));
+    PriceService.Connection = () => rf;
+    var multiTask = PriceService.Fetch(["US0378331005", "IE00B4L5Y984", "IE00B4L5Y985"], _ => { }); Wait(multiTask);
+    got = multiTask.Result;
+    Check("finnhub + frankfurter converts US stock to EUR", got.TryGetValue("US0378331005", out var fhp) && fhp.Value == 184.00m && fhp.Currency == "EUR" && fhp.Source == "Finnhub", fhp);
+    Check("EU ETF skips finnhub and falls back to EODHD", got.TryGetValue("IE00B4L5Y984", out var eup) && eup.Value == 101.20m && eup.Source == "EODHD", eup);
+    Check("EODHD daily limit stops extra calls", !got.ContainsKey("IE00B4L5Y985") && PriceService.UsedToday("eodhd") == usedBefore + 2, PriceService.UsedToday("eodhd"));
     PriceService.SaveSources([]);
     Check("saving empty clears sources", PriceService.Sources.Count == 0);
     Console.WriteLine($"failures {fails}"); return fails; } }
