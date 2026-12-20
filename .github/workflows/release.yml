@@ -1,0 +1,87 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build and package release zips
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $tag = $env:GITHUB_REF_NAME
+          $ver = $tag.TrimStart('v')
+          if ($ver -notmatch '^\d+\.\d+\.\d+') { $ver = '1.0.0' }
+
+          New-Item -ItemType Directory -Force -Path dist/framework, dist/standalone | Out-Null
+
+          dotnet publish MoneyAppDesktop.csproj -c Release -r win-x64 --self-contained false `
+            -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -p:Version=$ver `
+            -o dist/framework
+          Copy-Item setup-windows.ps1, LICENSE dist/framework/
+          Compress-Archive -Path dist/framework/* -DestinationPath "dist/MoneyAppDesktop-$tag-win-x64.zip"
+
+          dotnet publish MoneyAppDesktop.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:DebugType=none -p:DebugSymbols=false -p:Version=$ver `
+            -o dist/standalone
+          Copy-Item setup-windows.ps1, LICENSE dist/standalone/
+          Compress-Archive -Path dist/standalone/* -DestinationPath "dist/MoneyAppDesktop-$tag-win-x64-standalone.zip"
+
+          $files = @(
+            "dist/MoneyAppDesktop-$tag-win-x64-standalone.zip",
+            "dist/MoneyAppDesktop-$tag-win-x64.zip"
+          )
+          $hashes = foreach ($f in $files) {
+            $h = (Get-FileHash -Algorithm SHA256 $f).Hash.ToLowerInvariant()
+            "$h  $(Split-Path -Leaf $f)"
+          }
+          $hashes | Set-Content -Encoding utf8NoBOM dist/SHA256SUMS.txt
+
+          $notes = @'
+          ## Downloads (Windows x64)
+
+          - **`MoneyAppDesktop-__TAG__-win-x64-standalone.zip`** — ready to run, no prerequisites needed (includes the .NET 10 runtime).
+          - **`MoneyAppDesktop-__TAG__-win-x64.zip`** — smaller download; requires the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0).
+
+          ## Installing
+
+          1. Unpack the zip into a folder of your own and start `MoneyAppDesktop.exe`.
+          2. Optional: run `powershell -ExecutionPolicy Bypass -File setup-windows.ps1` in that folder to add Start Menu / Desktop shortcuts and open `.moneyapp` files with the app (`-Remove` undoes it).
+
+          See [Getting started](https://github.com/__REPO__/blob/__TAG__/GUIDE.md) for more details.
+
+          > Windows may show a SmartScreen warning because the binary is not code-signed. This release was built directly from tag `__TAG__` by GitHub Actions.
+          '@
+          $notes.Replace('__TAG__', $tag).Replace('__REPO__', $env:GITHUB_REPOSITORY) | Set-Content -Encoding utf8NoBOM dist/release-notes.md
+
+      - name: Create GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $tag = $env:GITHUB_REF_NAME
+          gh release create $tag `
+            "dist/MoneyAppDesktop-$tag-win-x64-standalone.zip" `
+            "dist/MoneyAppDesktop-$tag-win-x64.zip" `
+            "dist/SHA256SUMS.txt" `
+            --title "MoneyApp Desktop $tag" `
+            --notes-file dist/release-notes.md

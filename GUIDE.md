@@ -4,8 +4,10 @@ The pictures show invented data.
 
 ## Installing
 
-1. Install the **.NET 10 Desktop Runtime** (x64) from [Microsoft](https://dotnet.microsoft.com/download/dotnet/10.0), if you don't have it.
-2. Download the zip file from [Releases](https://github.com/holkwen/moneyapp-desktop/releases), unpack it into a folder of your own, and start `MoneyAppDesktop.exe`.
+1. Download a zip file from [Releases](https://github.com/holkwen/moneyapp-desktop/releases):
+   - **`…-win-x64-standalone.zip`** — ready to run, nothing else to install.
+   - **`…-win-x64.zip`** — smaller download; requires the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0).
+2. Unpack it into a folder of your own and start `MoneyAppDesktop.exe`.
 3. Windows may warn about an unknown publisher, because the program is not signed. If you would rather not trust a download, you can build it yourself; see the [README](README.md#building-it).
 4. Optional: `powershell -ExecutionPolicy Bypass -File setup-windows.ps1` in that folder adds shortcuts and opens `.moneyapp` files with the app. `-Remove` at the end undoes it.
 
