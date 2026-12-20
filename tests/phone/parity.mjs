@@ -1,0 +1,9 @@
+import { readFileSync } from "node:fs"; import * as core from "../../../MoneyApp/core.js"; import * as invest from "../../../MoneyApp/invest.js";
+const [file, dump] = process.argv.slice(2), b = core.readHeader(readFileSync(file, "utf8")), d = await core.decryptBackup(b, await core.deriveKey("test-password-123", b.salt, b.iterations)), want = JSON.parse(readFileSync(dump, "utf8"));
+const p = invest.portfolio(d.investments), w = invest.wealth(p, d.entries, core.balances(d.entries)); let bad = 0; const same = (n, x, y, e = 0.001) => { if (typeof x === "number" ? Math.abs(x - y) > e : x !== y) { bad++; console.log("DIFF", n, x, y); } };
+same("total", w.total, want.total); same("other", w.other, want.other); same("count", p.holdings.length, want.holdings.length);
+for (const x of want.brokers) { const y = w.brokers.find(z => z.broker === x.Broker); for (const k of ["account", "cash", "savings", "securities", "total"]) same(x.Broker + k, y[k], x[k[0].toUpperCase() + k.slice(1)]); }
+for (const x of want.holdings) { const y = p.holdings.find(z => z.broker === x.Broker && z.isin === x.Isin); for (const k of ["name", "shares", "cost", "dividends", "realised", "estimated", "worth"]) same(x.Name + " " + k, y[k], x[k[0].toUpperCase() + k.slice(1)]); }
+same("due", invest.plansDue(p).map(x => `${x.broker}|${x.isin}|${x.due}|${x.amount.toFixed(2).replace(".", ",")}`).sort().join(), want.due.sort().join());
+const st = { counted: "Counted", "in-export": "InExport", "not-in-export": "NotInExport", "no-export": "NoExport" }; same("trades", p.lines.map(l => `${l.trade.id}|${st[l.state]}`).sort().join(), want.trades.sort().join());
+console.log(`compared ${want.holdings.length} holdings, ${want.trades.length} trades, total ${w.total.toFixed(2)}; differences ${bad}`); process.exit(bad ? 1 : 0);

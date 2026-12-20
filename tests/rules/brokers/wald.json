@@ -1,0 +1,72 @@
+{
+  "id": "wald",
+  "broker": "Wald Depot",
+  "separator": ",",
+  "decimal": ".",
+  "recognize": [
+    "moment",
+    "area",
+    "action"
+  ],
+  "time": "{moment}",
+  "columns": {
+    "isin": "isin",
+    "name": "title",
+    "shares": "units",
+    "amount": "sum",
+    "fee": "charge",
+    "tax": "levy",
+    "price": "rate",
+    "text": "note",
+    "partner": "who",
+    "partnerAccount": "who_account"
+  },
+  "types": [
+    {
+      "when": {
+        "area": "^ORDERS$",
+        "action": "^BUY$"
+      },
+      "is": "Buy"
+    },
+    {
+      "when": {
+        "area": "^ORDERS$",
+        "action": "^SELL$"
+      },
+      "is": "Sell"
+    },
+    {
+      "when": {
+        "area": "^MONEY$",
+        "action": "^DIVIDEND$"
+      },
+      "is": "Dividend",
+      "ignoreShares": true
+    },
+    {
+      "when": {
+        "area": "^MONEY$",
+        "action": "^INTEREST$"
+      },
+      "is": "Interest"
+    },
+    {
+      "when": {
+        "area": "^MONEY$",
+        "action": "^PAID_(IN|OUT)$"
+      },
+      "is": "Transfer"
+    },
+    {
+      "when": {
+        "area": "^SHARES$",
+        "action": "^SPLIT$"
+      },
+      "is": "SharesIn",
+      "text": "Split"
+    }
+  ],
+  "negativeCharges": true,
+  "key": "{ref}"
+}

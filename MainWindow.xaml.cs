@@ -1,0 +1,578 @@
+using System.ComponentModel;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using Microsoft.Win32;
+
+namespace MoneyAppDesktop;
+
+public sealed record Tile(string Label, string Value, string Note, Brush NoteBrush, string? Tip = null);
+public sealed record BarItem(string Name, string Value, string Tip, GridLength Fill, GridLength Rest);
+public sealed record AccountRow(string Name, decimal Balance, decimal Change);
+public sealed record GroupRow(string Name, decimal Amount, decimal Share, int Count, decimal? Earlier);
+public sealed record YearRow(string Name, decimal[] Values, decimal Total);
+
+public partial class MainWindow : Window
+{
+    private sealed record KindItem(Kind? Kind, string Label) { public override string ToString() => Label; }
+    private static string AllTypes => L.T("All types");
+    private static string AllAccounts => L.T("All accounts");
+    private static string AllCategories => L.T("All categories");
+    private static string AllSubcategories => L.T("All subcategories");
+    private static readonly string LastFile = SettingsFile("lastfile.txt");
+    internal static string SettingsFile(string name) => Path.Combine(
+        Environment.GetEnvironmentVariable("MONEYAPP_DESKTOP_SETTINGS") // tests must not touch the real settings and copies
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MoneyAppDesktop"), name);
+
+    private Ledger? _ledger;
+    private string? _path;
+    private string? _password; // of the open file
+    private ListCollectionView? _view;
+    private Func<Transaction, bool> _filter = _ => true;
+    private DateOnly? _month; // set by clicking a month in a chart
+    private bool _busy;       // true while code, not the user, is changing the controls
+
+    public MainWindow()
+    {
+        L.EnsureInit();
+        InitializeComponent();
+        FillUiLanguages();
+        L.Changed += OnUiLanguageUpdated;
+        Closed += (_, _) => L.Changed -= OnUiLanguageUpdated;
+        RestoreLanguage();
+        ConfirmStore = AskToStore;
+        Activated += OnReturn;
+        FlowChart.MonthClicked += m => ShowTransactions(month: m);
+        WorthChart.MonthClicked += m => ShowTransactions(month: m);
+        CategoryChart.MonthClicked += m =>
+            { if (Categories.SelectedItem is GroupRow c) ShowCategory(c.Name, month: m); };
+    }
+
+    private void FillUiLanguages()
+    {
+        bool was = _busy;
+        _busy = true;
+        var list = L.Languages.Prepend(new UiLanguage("", L.T("Automatic"))).ToList();
+        UiLanguageBox.ItemsSource = list;
+        UiLanguageBox.SelectedItem = list.FirstOrDefault(x => x.Code == L.SavedChoice) ?? list[0];
+        _busy = was;
+    }
+
+    private void OnUiLanguageChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_busy || UiLanguageBox.SelectedItem is not UiLanguage lang) return;
+        L.Set(lang.Code);
+    }
+
+    private void OnUiLanguageUpdated()
+    {
+        FillUiLanguages();
+        RefreshCategoryLanguageBox();
+        if (_ledger == null)
+        {
+            Status.Text = L.T("Open a MoneyApp backup or AndroMoney CSV export, or drop one onto this window.");
+            return;
+        }
+        bool was = _busy;
+        _busy = true;
+        int flowIndex = FlowBox.SelectedIndex;
+        Kind? kind = (KindBox.SelectedItem as KindItem)?.Kind;
+        string? account = Choice(AccountBox), category = Choice(CategoryBox), sub = Choice(SubcategoryBox);
+        int periodIndex = PeriodBox.SelectedIndex;
+        var periods = _ledger.Periods();
+        PeriodBox.ItemsSource = periods;
+        PeriodBox.SelectedIndex = Math.Clamp(periodIndex, 0, periods.Count - 1);
+        FlowBox.ItemsSource = new[] { L.T("Expenses"), L.T("Income"), L.T("Investments") };
+        FlowBox.SelectedIndex = Math.Max(0, flowIndex);
+        FillKindBox(kind);
+        AccountBox.ItemsSource = _ledger.Balances(_ledger.Last).Keys.Order().Prepend(AllAccounts).ToList();
+        AccountBox.SelectedItem = account ?? AllAccounts;
+        CategoryBox.ItemsSource = _ledger.Entries.Select(t => t.Category).Distinct().Order().Prepend(AllCategories).ToList();
+        CategoryBox.SelectedItem = category ?? AllCategories;
+        FillSubcategories();
+        if (sub != null) SubcategoryBox.SelectedItem = sub;
+        _busy = was;
+        UpdateStatus();
+        BuildYears();
+        RefreshAll();
+        RefreshInvestments();
+        RefreshBank();
+    }
+
+    private void FillKindBox(Kind? selected = null)
+    {
+        var items = Enum.GetValues<Kind>().Where(k => k != Kind.Opening)
+            .Select(k => new KindItem(k, L.T(k.ToString()))).Prepend(new KindItem(null, AllTypes)).ToList();
+        KindBox.ItemsSource = items;
+        KindBox.SelectedItem = items.FirstOrDefault(i => i.Kind == selected) ?? items[0];
+    }
+
+    private void UpdateStatus()
+    {
+        if (_ledger is not { } ledger) return;
+        var currencies = ledger.Currencies;
+        Status.Text = $"{_path}   ·   {(ledger.Entries.Count == 0 ? L.T("no transactions yet: click New entry") : L.F("{0:N0} transactions, {1:d} to {2:d}", ledger.Entries.Count, ledger.First, ledger.Last))}"
+            + (ledger.Skipped > 0 ? $"   ·   {L.F("{0} unreadable rows skipped", ledger.Skipped)}" : "")
+            + (currencies.Count > 1 ? $"   ·   {L.F("Warning: {0} are added together without conversion", string.Join(", ", currencies))}" : "");
+    }
+
+    private Period? Selected => PeriodBox.SelectedItem as Period;
+    private Flow SelectedFlow => FlowBox.SelectedIndex switch { 1 => Flow.Income, 2 => Flow.Investment, _ => Flow.Expense };
+
+    // ---- files ----
+
+    public void OpenInitial(string? argument)
+    {
+        if (argument != null) { Load(argument); return; }
+        try { if (File.Exists(LastFile) && File.ReadAllText(LastFile) is var p && File.Exists(p)) Load(BackupFile.Newest(p)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* remembering the last file is only a convenience */ }
+    }
+
+    public bool Load(string path)
+    {
+        Ledger ledger;
+        DateTime fileTime;
+        try
+        {
+            fileTime = File.GetLastWriteTimeUtc(path); // before reading: a later change must count as new
+            if (BackupFile.IsBackup(path))
+            {
+                if (OpenBackup(path) is not { } opened) return false;
+                ledger = opened;
+            }
+            else ledger = CsvImporter.Load(path);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            string hint = Path.GetExtension(path).ToLowerInvariant() switch
+            {
+                ".gsheet" => "\n\n" + L.T("A .gsheet file is only a link. Open it in the browser and choose File > Download > Comma-separated values."),
+                ".db" => "\n\n" + L.T("AndroMoney's .db backups are encrypted. Export to CSV in AndroMoney instead."),
+                _ => "",
+            };
+            MessageBox.Show(this, L.F("Could not open {0}.", Path.GetFileName(path)) + $"\n\n{ex.Message}{hint}", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+
+        string? keep = Selected?.Name;
+        if (_path != Path.GetFullPath(path)) _undo.Clear();
+        (_ledger, _path, _fileTime) = (ledger, Path.GetFullPath(path), fileTime);
+        var currencies = ledger.Currencies;
+        Money.Use(currencies.Count == 1 ? currencies[0] : "");
+
+        NewFileButton.Visibility = Visibility.Collapsed;
+        _busy = true;
+        var periods = ledger.Periods();
+        PeriodBox.ItemsSource = periods;
+        PeriodBox.SelectedItem = periods.FirstOrDefault(p => p.Name == keep) ?? periods[0];
+        FlowBox.ItemsSource = new[] { L.T("Expenses"), L.T("Income"), L.T("Investments") };
+        FlowBox.SelectedIndex = 0;
+        FillKindBox();
+        AccountBox.ItemsSource = ledger.Balances(ledger.Last).Keys.Order().Prepend(AllAccounts).ToList();
+        CategoryBox.ItemsSource = ledger.Entries.Select(t => t.Category).Distinct().Order().Prepend(AllCategories).ToList();
+        ResetFilters();
+        _view = new ListCollectionView(ledger.Entries.ToList()) { Filter = o => _filter((Transaction)o) };
+        Transactions.ItemsSource = _view;
+        _view.SortDescriptions.Add(new SortDescription(nameof(Transaction.When), ListSortDirection.Descending)); // the grid clears it when it gets a new list
+        _busy = false;
+
+        UpdateStatus();
+        BuildYears();
+        RefreshAll();
+        RefreshInvestments();
+        RefreshBank();
+        return true;
+    }
+
+    /// <summary>Tries the remembered password first, then asks. Returns null if the user cancels.</summary>
+    private Ledger? OpenBackup(string path)
+    {
+        // one after another: the saved one may need Windows Hello, which should not ask without need
+        foreach (var known in new Func<string?>[] { () => _password, () => SavedPassword.Read(this) }.Select(get => get()).OfType<string>())
+            try { var ledger = BackupFile.Load(path, known, _language); _password = known; return ledger; } catch (WrongPasswordException) { }
+        for (bool retry = false; ; retry = true)
+        {
+            var ask = new PasswordWindow(Path.GetFileName(path), retry) { Owner = this };
+            if (ask.ShowDialog() != true) return null;
+            try
+            {
+                var ledger = BackupFile.Load(path, ask.Password, _language);
+                _password = ask.Password;
+                if (ask.Remember) SavedPassword.Write(ask.Password);
+                return ledger;
+            }
+            catch (WrongPasswordException) { }
+        }
+    }
+
+    /// <summary>Opens a file the user picked and remembers it for the next start.</summary>
+    private void LoadAndRemember(string path)
+    {
+        if (!Load(path)) return;
+        try { Directory.CreateDirectory(Path.GetDirectoryName(LastFile)!); File.WriteAllText(LastFile, _path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    private void OnSecurity(object sender, RoutedEventArgs e) => new SecurityWindow(this, CanStore ? _password : null).ShowDialog();
+
+    private void OnOpen(object sender, ExecutedRoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Filter = $"{L.T("MoneyApp backup or AndroMoney CSV")}|*.moneyapp;money-backup-*.json;*.csv|{L.T("All files")}|*.*", Title = L.T("Open backup or CSV export") };
+        if (dialog.ShowDialog(this) == true) LoadAndRemember(dialog.FileName);
+    }
+
+    private void OnNewFile(object sender, RoutedEventArgs e)
+    {
+        var window = new NewFileWindow(this);
+        if (window.ShowDialog() != true) return;
+        var dialog = new SaveFileDialog { Filter = $"{L.T("MoneyApp file")}|*.moneyapp", FileName = "money.moneyapp", Title = L.T("Where to keep the file, such as your Google Drive folder"), OverwritePrompt = false };
+        if (dialog.ShowDialog(this) == true && CreateFile(dialog.FileName, window) is { } problem) MessageBox.Show(this, problem, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    /// <summary>Returns a message if the file could not be made.</summary>
+    public string? CreateFile(string path, NewFileWindow window)
+    {
+        if (File.Exists(path)) return L.F("{0} already exists there. Nothing was changed. Open it instead, or choose another place.", Path.GetFileName(path));
+        try { BackupFile.Create(path, window.Password, window.Currency, window.Account, window.Balance); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return L.T("The file could not be saved.") + $"\n\n{ex.Message}"; }
+        _password = window.Password;
+        if (window.Remember) SavedPassword.Write(window.Password);
+        LoadAndRemember(path);
+        return null;
+    }
+
+    private void OnReload(object sender, ExecutedRoutedEventArgs e) 
+    {
+        if (_path == null) return;
+        string newest = _path;
+        try { newest = BackupFile.Newest(_path); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        _bankRestored = _brokersRestored = false; // these files may be newer, too
+        Load(newest);
+    }
+
+    private void OnDrop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } files) return;
+        if (files.All(BrokerImporter.IsExport)) LoadBrokers(files);
+        else if (_ledger != null && files.All(f => f.EndsWith(".csv", StringComparison.OrdinalIgnoreCase) && !CsvImporter.IsExport(f))) LoadBank(files);
+        else LoadAndRemember(files[0]);
+    }
+
+    // ---- period-dependent views ----
+
+    private void OnPeriodChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_busy) return;
+        _month = null;
+        RefreshAll();
+    }
+
+    private void RefreshAll()
+    {
+        if (_ledger is not { } ledger || Selected is not { } period) return;
+        var months = ledger.Months(period);
+        var axis = months.Select(m => m.Month).ToList();
+        PeriodText.Text = $"{period.From:d} – {period.To:d}";
+
+        FlowChart.Show(axis, new(L.T("Income"), "Income", months.Select(m => m.Income).ToList()),
+                             new(L.T("Expenses"), "Expense", months.Select(m => m.Expense).ToList()));
+        WorthChart.Show(axis, new Series(L.T("Total balance"), "Income", months.Select(m => m.NetWorth).ToList()));
+        MonthsGrid.ItemsSource = months.Reverse().ToList();
+
+        BuildTiles(ledger, period);
+        BuildAccounts(ledger, period);
+        var top = Groups(ledger.In(period).Where(t => t.Flow == Flow.Expense), t => t.Category, null);
+        double max = top.Count == 0 ? 1 : Math.Max(1, (double)top[0].Amount);
+        TopCategories.ItemsSource = top.Where(g => g.Amount > 0).Take(10).Select(g => new BarItem(g.Name, Money.Whole(g.Amount),
+            L.F("{0}: {1}, {2:P1} of expenses, {3:N0} entries", g.Name, Money.Full(g.Amount), g.Share, g.Count),
+            new GridLength((double)g.Amount, GridUnitType.Star), new GridLength(Math.Max(0, max - (double)g.Amount), GridUnitType.Star))).ToList();
+        BuildCategories();
+        RefreshTransactions();
+    }
+
+    private void BuildTiles(Ledger ledger, Period period)
+    {
+        var earlier = ledger.Comparison(period);
+        decimal income = ledger.Sum(period, Flow.Income), expense = ledger.Sum(period, Flow.Expense), invested = ledger.Sum(period, Flow.Investment);
+        decimal refunds = ledger.In(period).Where(t => t.Kind == Kind.Refund).Sum(t => t.Amount);
+        var quiet = Theme.Get("Ink2");
+
+        Tile WithChange(string label, decimal value, Flow flow, bool upIsGood)
+        {
+            decimal before = earlier == null ? 0 : ledger.Sum(earlier, flow);
+            if (before <= 0) return new(label, Money.Whole(value), L.T("No earlier year to compare"), quiet);
+            decimal change = (value - before) / before;
+            string arrow = change > 0 ? "▲" : change < 0 ? "▼" : "=";
+            return new(label, Money.Whole(value), L.F("{0} {1:P1} vs a year earlier", arrow, Math.Abs(change)),
+                change == 0 ? quiet : Theme.Get(change > 0 == upIsGood ? "Good" : "Bad"));
+        }
+
+        decimal worth = ledger.Balances(period.To).Values.Sum(), saved = income - expense;
+        int days = period.To.DayNumber - period.From.DayNumber + 1;
+        Tiles.ItemsSource = new[]
+        {
+            WealthTile(ledger),
+            new Tile(L.T("Total balance"), Money.Whole(worth), L.F("on {0:d}", period.To), quiet, L.T("All accounts as entered in the app")),
+            WithChange(L.T("Income"), income, Flow.Income, true),
+            WithChange(L.T("Expenses"), expense, Flow.Expense, false),
+            new Tile(L.T("Saved"), Money.Whole(saved), income > 0 ? L.F("{0:P1} of income", saved / income) : "", quiet),
+            new Tile(L.T("Invested"), Money.Whole(invested), L.T("part of what you saved"), quiet),
+            new Tile(L.T("Average spent per day"), Money.Full(expense / days), L.F("after {0} refunds", Money.Whole(refunds)), quiet),
+        }.OfType<Tile>().ToList();
+    }
+
+    private void BuildAccounts(Ledger ledger, Period period)
+    {
+        var before = ledger.Balances(period.From.AddDays(-1));
+        AccountsTitle.Text = L.F("Accounts on {0:d}", period.To);
+        Accounts.ItemsSource = ledger.Balances(period.To)
+            .Select(a => new AccountRow(a.Key, a.Value, a.Value - before[a.Key])).OrderByDescending(a => a.Balance).ToList();
+    }
+
+    private static List<GroupRow> Groups(IEnumerable<Transaction> items, Func<Transaction, string> key, ILookup<string, Transaction>? earlier)
+    {
+        var groups = items.GroupBy(key).Select(g => (g.Key, Sum: g.Sum(t => t.FlowAmount), Count: g.Count())).ToList();
+        if (earlier != null) // keep categories that were only used a year earlier
+            groups.AddRange(earlier.Select(g => g.Key).Except(groups.Select(g => g.Key)).Select(k => (k, 0m, 0)).ToList());
+        decimal total = groups.Sum(g => g.Sum);
+        return groups.OrderByDescending(g => total < 0 ? -g.Sum : g.Sum).Select(g => new GroupRow(g.Key, g.Sum, total == 0 ? 0 : g.Sum / total, g.Count,
+            earlier == null ? null : earlier[g.Key].Sum(t => t.FlowAmount))).ToList();
+    }
+
+    private void OnFlowChanged(object sender, SelectionChangedEventArgs e) { if (!_busy) BuildCategories(); }
+
+    private void BuildCategories()
+    {
+        if (_ledger is not { } ledger || Selected is not { } period) return;
+        string? keep = (Categories.SelectedItem as GroupRow)?.Name;
+        var earlier = ledger.Comparison(period);
+        var rows = Groups(ledger.In(period).Where(t => t.Flow == SelectedFlow), t => t.Category,
+            earlier == null ? null : ledger.In(earlier).Where(t => t.Flow == SelectedFlow).ToLookup(t => t.Category));
+        EarlierColumn.Visibility = earlier == null ? Visibility.Collapsed : Visibility.Visible;
+        CompareText.Text = earlier == null ? L.T("Double-click a row to see its transactions")
+            : L.F("Year earlier = {0:d} – {1:d}", earlier.From, earlier.To);
+        Categories.ItemsSource = rows;
+        Categories.SelectedItem = rows.FirstOrDefault(r => r.Name == keep) ?? rows.FirstOrDefault();
+        BuildCategoryDetail();
+    }
+
+    private void OnCategorySelected(object sender, SelectionChangedEventArgs e) => BuildCategoryDetail();
+
+    private void BuildCategoryDetail()
+    {
+        if (_ledger is not { } ledger || Selected is not { } period || Categories.SelectedItem is not GroupRow row)
+        {
+            CategoryTitle.Text = "";
+            CategoryChart.Show([]);
+            Subcategories.ItemsSource = null;
+            return;
+        }
+        var items = ledger.In(period).Where(t => t.Flow == SelectedFlow && t.Category == row.Name).ToList();
+        var months = ledger.Months(period).Select(m => m.Month).ToList();
+        var sums = items.ToLookup(t => new DateOnly(t.Date.Year, t.Date.Month, 1), t => t.FlowAmount);
+        CategoryTitle.Text = L.F("{0} by month, average {1}", row.Name, Money.Full(row.Amount / months.Count));
+        CategoryChart.Show(months, new Series(row.Name, SelectedFlow.ToString(), months.Select(m => sums[m].Sum()).ToList()));
+        Subcategories.ItemsSource = Groups(items, t => t.Subcategory, null);
+    }
+
+    private void BuildYears()
+    {
+        if (_ledger is not { } ledger) return;
+        var years = Enumerable.Range(ledger.First.Year, ledger.Last.Year - ledger.First.Year + 1).ToList();
+        YearRow Row(string name, Func<Transaction, decimal> value)
+        {
+            var sums = new decimal[years.Count];
+            foreach (var t in ledger.Entries) sums[t.Date.Year - years[0]] += value(t);
+            return new(name, sums, sums.Sum());
+        }
+        var rows = new List<YearRow>
+        {
+            Row(L.T("All income"), t => t.Flow == Flow.Income ? t.Amount : 0),
+            Row(L.T("All expenses, refunds deducted"), t => t.Flow == Flow.Expense ? t.FlowAmount : 0),
+            Row(L.T("Saved"), t => t.Flow is Flow.Income or Flow.Expense ? t.Signed : 0),
+            Row(L.T("of which invested"), t => t.Flow == Flow.Investment ? t.Amount : 0),
+        };
+        rows.AddRange(ledger.Entries.Where(t => t.Flow == Flow.Expense).Select(t => t.Category).Distinct()
+            .Select(c => Row(c, t => t.Flow == Flow.Expense && t.Category == c ? t.FlowAmount : 0)).OrderByDescending(r => r.Total));
+
+        DataGridTextColumn Number(string header, string path) => new()
+        {
+            Header = header, Width = 105, ElementStyle = (Style)FindResource("Num"), HeaderStyle = (Style)FindResource("NumHeader"),
+            Binding = new Binding(path) { StringFormat = "N0" },
+        };
+        YearsGrid.ItemsSource = null;
+        YearsGrid.Columns.Clear();
+        YearsGrid.Columns.Add(new DataGridTextColumn
+        {
+            Header = L.T("Expense category"), Binding = new Binding("Name"), Width = new DataGridLength(1, DataGridLengthUnitType.Star), ElementStyle = (Style)FindResource("Cell"),
+        });
+        for (int i = 0; i < years.Count; i++) YearsGrid.Columns.Add(Number(years[i].ToString(CultureInfo.InvariantCulture), $"Values[{i}]"));
+        YearsGrid.Columns.Add(Number(L.T("Total"), "Total"));
+        YearsGrid.CanUserSortColumns = false; // the first four rows are totals and must stay on top
+        YearsGrid.ItemsSource = rows;
+        YearsNote.Text = L.F("Always shows every year. Data runs from {0:d} to {1:d}, so the first and last years may be partial.", ledger.First, ledger.Last);
+    }
+
+    // ---- transactions ----
+
+    private static decimal? Number(TextBox box) => decimal.TryParse(box.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var v) ? v : null;
+
+    private static string? Choice(ComboBox box) => box.SelectedIndex > 0 ? (string)box.SelectedItem : null;
+
+    private void RefreshTransactions()
+    {
+        if (_view == null || Selected is not { } period) return;
+        var words = SearchBox.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        Kind? kind = (KindBox.SelectedItem as KindItem)?.Kind;
+        string? account = Choice(AccountBox), category = Choice(CategoryBox), sub = Choice(SubcategoryBox);
+        decimal? min = Number(MinBox), max = Number(MaxBox);
+        var month = _month;
+        var behind = _behind;
+        _filter = t => period.Contains(t.Date)
+            && (behind == null || behind(t))
+            && (month is not { } m || (t.Date.Year == m.Year && t.Date.Month == m.Month))
+            && (kind == null || t.Kind == kind)
+            && (account == null || t.Touches(account))
+            && (category == null || t.Category == category)
+            && (sub == null || t.Subcategory == sub)
+            && (min == null || t.Amount >= min) && (max == null || t.Amount <= max)
+            && words.All(w => $"{t.Category}\n{t.Subcategory}\n{t.Account}\n{t.Note}\n{t.Payee}\n{t.Project}".Contains(w, StringComparison.CurrentCultureIgnoreCase));
+        _view.Refresh();
+
+        var shown = _view.Cast<Transaction>().ToList();
+        decimal transfers = shown.Where(t => t.Kind == Kind.Transfer).Sum(t => t.Amount);
+        FilterSummary.Text = (behind != null ? L.F("Only: {0}", _behindText!) + "   ·   " : "") + (month is { } only ? L.F("Only {0}", only.ToString("MMMM yyyy", CultureInfo.CurrentCulture)) + "   ·   " : "")
+            + L.F("{0:N0} entries   ·   income {1}   ·   expenses less refunds {2}   ·   invested {3}   ·   transfers {4}",
+                shown.Count, Money.Full(Ledger.Total(shown, Flow.Income)), Money.Full(Ledger.Total(shown, Flow.Expense)), Money.Full(Ledger.Total(shown, Flow.Investment)), Money.Full(transfers));
+    }
+
+    private void OnFilterChanged(object sender, RoutedEventArgs e) { if (!_busy) RefreshTransactions(); }
+
+    private void OnCategoryFilterChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_busy) return;
+        FillSubcategories();
+        RefreshTransactions();
+    }
+
+    private void FillSubcategories()
+    {
+        bool was = _busy;
+        _busy = true;
+        string? category = Choice(CategoryBox);
+        SubcategoryBox.ItemsSource = _ledger!.Entries.Where(t => category == null || t.Category == category)
+            .Select(t => t.Subcategory).Distinct().Order().Prepend(AllSubcategories).ToList();
+        SubcategoryBox.SelectedIndex = 0;
+        _busy = was;
+    }
+
+    private void ResetFilters()
+    {
+        bool was = _busy;
+        _busy = true;
+        _month = null;
+        _behind = null;
+        SearchBox.Text = MinBox.Text = MaxBox.Text = "";
+        KindBox.SelectedIndex = AccountBox.SelectedIndex = CategoryBox.SelectedIndex = 0;
+        FillSubcategories();
+        _busy = was;
+    }
+
+    private void OnClearFilters(object sender, RoutedEventArgs e)
+    {
+        if (_ledger == null) return;
+        ResetFilters();
+        RefreshTransactions();
+    }
+
+    public void ShowTransactions(Kind? kind = null, string? category = null, string? subcategory = null, string? account = null, DateOnly? month = null)
+    {
+        if (_ledger == null) return;
+        _busy = true;
+        ResetFilters();
+        if (kind != null) KindBox.SelectedItem = KindBox.Items.Cast<KindItem>().FirstOrDefault(i => i.Kind == kind);
+        if (account != null) AccountBox.SelectedItem = account;
+        if (category != null) { CategoryBox.SelectedItem = category; FillSubcategories(); }
+        if (subcategory != null) SubcategoryBox.SelectedItem = subcategory;
+        _month = month;
+        _busy = false;
+        RefreshTransactions();
+        Tabs.SelectedItem = TransactionsTab;
+    }
+
+    /// <summary>Shows the entries behind a row of the Categories tab.</summary>
+    private void ShowCategory(string category, string? subcategory = null, DateOnly? month = null)
+    {
+        var kinds = _ledger!.Entries.Where(t => t.Flow == SelectedFlow && t.Category == category).Select(t => t.Kind).Distinct().ToList();
+        ShowTransactions(kinds.Count == 1 ? kinds[0] : null, category, subcategory, month: month);
+    }
+
+    private void OnExport(object sender, RoutedEventArgs e)
+    {
+        if (_view == null) return;
+        var dialog = new SaveFileDialog { Filter = "CSV|*.csv", FileName = "MoneyApp filtered.csv" };
+        if (dialog.ShowDialog(this) != true) return;
+        if (string.Equals(Path.GetFullPath(dialog.FileName), _path, StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show(this, L.T("That is the export you have open. Please choose another name."), Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        try { File.WriteAllText(dialog.FileName, ToCsv(_view.Cast<Transaction>()), new UTF8Encoding(true)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, ex.Message, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    /// <summary>Uses the Windows list separator and number format so Excel opens the file correctly.</summary>
+    public static string ToCsv(IEnumerable<Transaction> items)
+    {
+        string sep = CultureInfo.CurrentCulture.TextInfo.ListSeparator;
+        string Line(params string[] f) => string.Join(sep, f.Select(x => "\"" + x.Replace("\"", "\"\"") + "\"")) + "\r\n";
+        var sb = new StringBuilder(Line("Date", "Time", "Type", "Category", "Subcategory", "Amount", "Currency", "From account", "To account", "Note", "Project", "Payee"));
+        foreach (var t in items)
+            sb.Append(Line(t.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), t.TimeText, t.Kind.ToString(), t.Category, t.Subcategory,
+                t.Signed.ToString(CultureInfo.CurrentCulture), t.Currency, t.From, t.To, t.Note, t.Project, t.Payee));
+        return sb.ToString();
+    }
+
+    // ---- drill-down ----
+
+    private void OnFind(object sender, ExecutedRoutedEventArgs e)
+    {
+        Tabs.SelectedItem = TransactionsTab;
+        Dispatcher.BeginInvoke(() => SearchBox.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    private void OnBarClick(object sender, RoutedEventArgs e)
+    {
+        _busy = true;
+        FlowBox.SelectedIndex = 0;
+        _busy = false;
+        BuildCategories();
+        string name = (string)((Button)sender).Tag;
+        Categories.SelectedItem = Categories.Items.Cast<GroupRow>().FirstOrDefault(r => r.Name == name);
+        Tabs.SelectedItem = CategoriesTab;
+    }
+
+    // double-clicking a header or scroll bar must not drill down
+    private static T? Clicked<T>(MouseButtonEventArgs e) where T : class
+    {
+        for (var d = e.OriginalSource as DependencyObject; d is Visual; d = VisualTreeHelper.GetParent(d))
+            if (d is DataGridRow row) return row.Item as T;
+        return null;
+    }
+
+    private void OnAccountDoubleClick(object sender, MouseButtonEventArgs e) { if (Clicked<AccountRow>(e) is { } a) ShowTransactions(account: a.Name); }
+    private void OnMonthDoubleClick(object sender, MouseButtonEventArgs e) { if (Clicked<MonthRow>(e) is { } m) ShowTransactions(month: m.Month); }
+    private void OnCategoryDoubleClick(object sender, MouseButtonEventArgs e) { if (Clicked<GroupRow>(e) is { } g) ShowCategory(g.Name); }
+    private void OnSubcategoryDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (Clicked<GroupRow>(e) is { } g && Categories.SelectedItem is GroupRow c) ShowCategory(c.Name, g.Name);
+    }
+}

@@ -1,0 +1,63 @@
+// Runs all tests of MoneyApp Desktop and of the phone app:  node tests/run.mjs
+// They only use throwaway copies and a separate settings folder, never your MoneyApp file. Results and pictures go to tests/out.
+import { spawn } from "node:child_process";
+import { mkdirSync, rmSync, readdirSync, readFileSync, copyFileSync, cpSync, existsSync, writeFileSync } from "node:fs";
+import { writeSample, writeEnglish } from "./sample.mjs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url)).replaceAll("\\", "/"), data = here + "/out/sample";
+const phone = resolve(here, "../../MoneyApp").replaceAll("\\", "/"), out = here + "/out", shots = out + "/shots", dotnet = "C:/Program Files/dotnet/dotnet.exe", password = "test-password-123";
+const find = (folder, pattern) => { const f = readdirSync(folder).filter(x => pattern.test(x)).sort().at(-1); if (!f) throw new Error(`No file like ${pattern} in ${folder}`); return `${folder}/${f}`; };
+const run = (program, args, options = {}) => new Promise(done => {
+  let text = "";
+  const p = spawn(program, args, { windowsHide: true, timeout: 150_000, ...options });
+  for (const s of [p.stdout, p.stderr]) s.on("data", d => { text += d; });
+  p.on("error", e => done({ code: 1, text: String(e) }));
+  p.on("close", code => done({ code: code ?? 1, text }));
+});
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(shots, { recursive: true });
+writeSample(data);
+const dollars = out + "/sample-usd"; writeEnglish(dollars);
+const csv = find(data, /^AndroMoney.*\.csv$/), brokers = [find(data, /^Wald_Depot\.csv$/), find(data, /^Sonnen_Broker\.csv$/)], banks = [find(data, /^Musterbank_2025\.csv$/), find(data, /^Musterbank_2026\.csv$/)], blue = find(data, /^Blaue_Karte\.csv$/), red = find(data, /^Rote_Karte\.csv$/);
+const expected = JSON.parse(readFileSync(data + "/expected.json", "utf8"));
+let failed = 0;
+const report = (name, { code, text }) => {
+  writeFileSync(`${out}/${name}.log`, text);
+  const bad = text.split(/\r?\n/).filter(l => /^FAIL|^DIFF|TIMEOUT|Unhandled/.test(l)), ok = code === 0 && !bad.length;
+  if (!ok) failed++;
+  console.log(`${ok ? "ok  " : "FAIL"} ${name} (${text.split("\n").filter(l => l.startsWith("ok")).length} checks)`, bad.slice(0, 5).map(l => "\n       " + l.slice(0, 250)).join(""));
+};
+
+const groups = JSON.stringify(expected.groups); // an export does not say what categories mean
+const files = { t: shots + "/t", e: shots + "/e", c: shots + "/c", r: shots + "/r", v: shots + "/v", h: shots + "/h", money: out + "/money" };
+await Promise.all(Object.entries(files).map(async ([n, f]) => report("rules-" + n, await run(process.execPath, ["test.mjs", csv, f + ".moneyapp", password, groups], { cwd: phone }))));
+report("rules-usd", await run(process.execPath, ["test.mjs", find(dollars, /^AndroMoney.*\.csv$/), shots + "/usd.moneyapp", password, readFileSync(dollars + "/groups.json", "utf8")], { cwd: phone })); // for the pictures of the guide
+report("test-key", await run("C:/Program Files/Git/usr/bin/openssl.exe", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=script.google.com", "-keyout", out + "/k.pem", "-out", out + "/c.pem"], { env: { ...process.env, MSYS_NO_PATHCONV: "1" } })); // for the stand-in of Google's server
+cpSync(phone, out + "/appcopy", { recursive: true, filter: f => !/[\\/]\.git([\\/]|$)/.test(f) });
+// The phone app in a real browser, next to the tests of the desktop app. rec-ui comes later, as it needs a file those make.
+const queue = ["sync-ui", "start-ui", "ui", "cat-ui", "income-ui", "upd-ui", "i18n-ui"]; // two browsers at a time, more make the waiting times unreliable
+const phoneTest = async n => report(n, await run(process.execPath, [`${here}/phone/${n}.mjs`, csv, out]));
+const worker = async () => { for (let n; (n = queue.shift());) await phoneTest(n); };
+const browsers = Promise.all([worker(), worker()]);
+const build = await run(dotnet, ["msbuild", "all.proj", "-restore", "-m", "-v:q", "-nologo"], { cwd: here + "/desktop", env: { ...process.env, DOTNET_NOLOGO: "1" } });
+if (build.code) { report("build", build); console.log(build.text.split("\n").filter(l => / error /.test(l)).slice(0, 8).join("\n")); process.exit(1); }
+const desktop = (n, ...args) => { const settings = join(out, "settings-" + n); cpSync(here + "/rules/banks", settings + "/bank-rules", { recursive: true }); cpSync(here + "/rules/brokers", settings + "/broker-rules", { recursive: true }); return run(`${here}/desktop/${n}/bin/Release/net10.0-windows/${n}.exe`, args, { env: { ...process.env, MONEYAPP_DESKTOP_SETTINGS: settings, MONEYAPP_DESKTOP_LANGUAGE: "en" } }); };
+const old = [data + "/old-export.txt", data + "/encrypted.db.txt"];
+const jobs = {
+  harness: [csv, ...old, shots, files.money + ".moneyapp", password, data + "/expected.json"], newt: [shots], guidet: [shots + "/usd.moneyapp", password, shots, dollars + "/Musterbank_2025.csv", dollars + "/Musterbank_2026.csv"], loct: [],
+  bankt: [csv, shots, ...banks], editt: [files.e + ".moneyapp", shots, ...banks], invt: [csv, shots, ...brokers, ...banks], catt: [files.c + ".moneyapp", shots],
+  hellot: [files.h + ".moneyapp", shots], pricet: ["fake", shots, csv, ...brokers], askt: [shots, csv, blue], visat: [csv, shots, files.v + ".moneyapp", blue, red, String(expected.cardEnd), ...banks], tradet: [shots, csv, ...brokers], rulet: [csv, shots, banks[0]], rect: [files.r + ".moneyapp", shots, ...brokers, csv],
+};
+await Promise.all(Object.entries(jobs).map(async ([n, args]) => report(n, await desktop(n, ...args))));
+
+// the phone app in a real browser, partly with files the desktop app has just saved
+const same = async (name, file) => { const dump = `${out}/${name}.json`, d = await desktop("rect", "dump", file, dump); report(name, d.code ? d : await run(process.execPath, [here + "/phone/parity.mjs", file, dump])); };
+report("new-file", await run(process.execPath, [here + "/phone/new-file.mjs", shots + "/new-for-phone.moneyapp", here + "/../NewFile.cs"]));
+await Promise.all([browsers, same("parity", shots + "/r.moneyapp.records"), phoneTest("rec-ui")]);
+const back = shots + "/r-phone.moneyapp"; // trades entered on the phone
+if (existsSync(back)) { await same("parity-phone", back); copyFileSync(back, shots + "/r-phone2.moneyapp"); report("phone-trades", await desktop("rect", "phone", shots + "/r-phone2.moneyapp")); } else { failed++; console.log("FAIL the phone saved no file"); }
+console.log(failed ? `${failed} failed, see ${out}` : "everything passed");
+process.exit(failed ? 1 : 0);

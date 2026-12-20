@@ -1,0 +1,47 @@
+{
+  "name": "Rote Karte",
+  "separator": ";",
+  "decimal": ",",
+  "cents": true,
+  "dates": [
+    "d.M.yy",
+    "d.M.yyyy"
+  ],
+  "recognize": [
+    "Karte",
+    "Gebucht",
+    "Text",
+    "Betrag",
+    "Stand"
+  ],
+  "requires": {
+    "Karte": "\\*\\*",
+    "Betrag": "^-?\\d+$"
+  },
+  "columns": {
+    "date": [
+      "Gebucht"
+    ],
+    "amount": [
+      "Betrag"
+    ],
+    "payee": [
+      "Text"
+    ],
+    "details": [
+      "Text"
+    ],
+    "account": [
+      "Karte"
+    ]
+  },
+  "card": true,
+  "cashback": 0.75,
+  "patterns": [
+    "^(?<opening>Anfangsstand)",
+    "^(?<payee>\\d{6}X+\\d{4}) (?<purpose>.+)$",
+    "^(?<payee>.+?)(\\*\\s?(?=[A-Z0-9-]*\\d)[A-Z0-9-]{9,}\\s*)?(?<purpose>.{13}[A-Z]{2}\\s*(Bonus.*|[\\d.,]+ [A-Z]{3}, KURS.*)?)$",
+    "(Bonus|Auslandsentgelt)\\s+(EUR\\s+)?(?<included>[\\d.]*\\d,\\d\\d)\\s*(EUR)?(?<sign>[+-])"
+  ],
+  "identity": "{date}|{Betrag}|{Text}"
+}

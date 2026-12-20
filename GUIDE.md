@@ -1,0 +1,56 @@
+# Getting started
+
+The pictures show invented data.
+
+## Installing
+
+1. Install the **.NET 10 Desktop Runtime** (x64) from [Microsoft](https://dotnet.microsoft.com/download/dotnet/10.0), if you don't have it.
+2. Download the zip file from [Releases](https://github.com/holkwen/moneyapp-desktop/releases), unpack it into a folder of your own, and start `MoneyAppDesktop.exe`.
+3. Windows may warn about an unknown publisher, because the program is not signed. If you would rather not trust a download, you can build it yourself; see the [README](README.md#building-it).
+4. Optional: `powershell -ExecutionPolicy Bypass -File setup-windows.ps1` in that folder adds shortcuts and opens `.moneyapp` files with the app. `-Remove` at the end undoes it.
+
+## Your file
+
+**If you already use Money on your phone,** click **Open…** and choose its `money.moneyapp`, for example in the folder of Google Drive for desktop.
+
+**If you start from nothing,** click **New file…**:
+
+![New file](docs/2-new.png)
+
+Choose a password with at least 12 characters, and keep it in a password manager. **Nobody can recover it.** If you put the file into a folder that Google Drive syncs, your phone can open the same file later.
+
+**If you come from AndroMoney,** import its CSV export on the phone first. The desktop app can show such an export, but not change it.
+
+The app opens the last file by itself. With **Remember on this PC**, it doesn't ask for the password again. **Security…** adds Windows Hello, so that opening needs your fingerprint, face or PIN.
+
+## Every day
+
+- **New entry…** (Ctrl+N) adds an expense, income or transfer. Double-click an entry under Transactions to change it, Ctrl+Z undoes.
+- Accounts are on the **Overview** tab: **Add…** for a new one, **Correct balance…** if one is wrong.
+- Under **Categories > Edit categories**, every category has a group that decides what it counts as. Refunds lower your expenses, investments are counted apart, and transfers between your own accounts count as neither.
+- The app saves every change at once. If the phone changed the file meanwhile, the window shows it when you come back; F5 reads it again.
+
+## Comparing with the bank
+
+![Bank check](docs/3-bank.png)
+
+1. Download the transactions as CSV in your online banking.
+2. Open the **Bank check** tab and the file. You can open files of several accounts; the app finds out which is which, or asks if it can't tell.
+3. The list shows only what differs. **Correct…** fills in the bank's values, **Add missing…** enters what you forgot after you confirm it, and **Mark as OK** hides what is fine as it is.
+
+**If the app doesn't know your bank yet,** it guesses what the columns in the file mean and shows you the bookings it would read:
+
+![Columns of an unknown file](docs/4-columns.png)
+
+Check the account, some dates, and that payments are negative. If something is wrong, choose another column. You do this once for each bank. **Columns…** on the **Bank check** tab opens this window again later.
+
+Work from top to bottom until the difference at the top is zero, or the same as before the first day in the file. **Correct balance…** removes an old difference that you can't explain.
+
+## Investments
+
+The app needs a rule for each broker; the [README](README.md#adding-a-broker) explains how to write one. Then open the transaction exports of your brokers on the **Investments** tab. **Save in my file…** moves them into your encrypted file, so the phone shows them, too. **New trade…** enters a purchase or sale that is not in an export yet; a later export replaces it.
+
+## If something goes wrong
+
+- **Safety copies** from before each change are in `%LOCALAPPDATA%\MoneyAppDesktop\copies`. They open with your password.
+- **Problems** can be reported under [Issues](https://github.com/holkwen/moneyapp-desktop/issues). Please never attach your file, bank exports or pictures with real amounts. For a bank file that isn't read correctly, the line with the column names and one invented line are enough.

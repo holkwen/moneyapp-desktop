@@ -1,0 +1,41 @@
+{
+  "name": "Musterbank",
+  "separator": ";",
+  "decimal": ",",
+  "dates": [
+    "d.M.yyyy",
+    "d.M.yy",
+    "yyyy-M-d"
+  ],
+  "columns": {
+    "date": [
+      "Tag",
+      "Gebucht"
+    ],
+    "amount": [
+      "Umsatz",
+      "Betrag"
+    ],
+    "payee": [
+      "An"
+    ],
+    "payer": [
+      "Von"
+    ],
+    "purpose": [
+      "Zweck"
+    ],
+    "details": [
+      "Text"
+    ],
+    "account": [
+      "Eigene IBAN",
+      "Karte"
+    ]
+  },
+  "patterns": [
+    "\\b(?<bought>20\\d\\d-\\d\\d-\\d\\d)T\\d\\d:\\d\\d",
+    "Bargeld\\s+(?<cash>[\\d.]+,\\d\\d)\\s*EUR",
+    "Endstand\\s+(?<balance>[\\d.]+,\\d\\d)(?<sign>-?)\\s*EUR"
+  ]
+}

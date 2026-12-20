@@ -1,0 +1,35 @@
+{
+  "name": "Blaue Karte",
+  "separator": ";",
+  "decimal": ",",
+  "dates": [
+    "d.M.yyyy"
+  ],
+  "recognize": [
+    "Tag",
+    "Uhrzeit",
+    "Nummer",
+    "Laden",
+    "Summe"
+  ],
+  "columns": {
+    "date": [
+      "Tag"
+    ],
+    "amount": [
+      "Summe"
+    ],
+    "payee": [
+      "Laden"
+    ],
+    "details": [
+      "Laden"
+    ]
+  },
+  "card": true,
+  "foreignFee": 1.5,
+  "patterns": [
+    "^(?<payee>Onlineladen\\b.*?) (?<purpose>(?=\\S*\\d)[A-Z0-9]{9})$"
+  ],
+  "identity": "{date}|{Uhrzeit}|{Nummer}|{Laden}|{amount}"
+}

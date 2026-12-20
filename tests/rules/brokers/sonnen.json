@@ -1,0 +1,87 @@
+{
+  "id": "sonnen",
+  "broker": "Sonnen Broker",
+  "separator": ";",
+  "decimal": ",",
+  "recognize": [
+    "units",
+    "kind",
+    "state"
+  ],
+  "only": {
+    "state": "^Done$"
+  },
+  "time": "{day} {clock}",
+  "timeFormat": "yyyy-MM-dd HH:mm:ss",
+  "columns": {
+    "isin": "isin",
+    "name": "note",
+    "shares": "units",
+    "amount": "sum",
+    "fee": "charge",
+    "tax": "levy",
+    "price": "rate",
+    "text": "note"
+  },
+  "types": [
+    {
+      "when": {
+        "kind": "^Purchase$"
+      },
+      "is": "Buy"
+    },
+    {
+      "when": {
+        "kind": "^Plan purchase$"
+      },
+      "is": "Buy",
+      "plan": true
+    },
+    {
+      "when": {
+        "kind": "^Sale$"
+      },
+      "is": "Sell"
+    },
+    {
+      "when": {
+        "kind": "^Payout$"
+      },
+      "is": "Dividend"
+    },
+    {
+      "when": {
+        "kind": "^Interest$"
+      },
+      "is": "Interest"
+    },
+    {
+      "when": {
+        "kind": "^Payment (in|out)$"
+      },
+      "is": "Transfer"
+    },
+    {
+      "when": {
+        "kind": "^(To|From) savings$"
+      },
+      "is": "Internal"
+    },
+    {
+      "when": {
+        "kind": "^Moved shares$",
+        "units": "^-"
+      },
+      "is": "SharesOut"
+    },
+    {
+      "when": {
+        "kind": "^Moved shares$"
+      },
+      "is": "SharesIn"
+    }
+  ],
+  "afterTax": true,
+  "sharesHaveValue": true,
+  "key": "{number}|{day}|{kind}"
+}

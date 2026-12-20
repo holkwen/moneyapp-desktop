@@ -1,0 +1,6 @@
+<Project DefaultTargets="Build">
+  <!-- builds the app once and all test programs side by side -->
+  <ItemGroup><Test Include="*/*.csproj"/></ItemGroup>
+  <Target Name="Restore"><MSBuild Projects="@(Test)" Targets="Restore" Properties="Configuration=Release;Run=1"/></Target>
+  <Target Name="Build"><MSBuild Projects="@(Test)" Properties="Configuration=Release" BuildInParallel="true"/></Target>
+</Project>

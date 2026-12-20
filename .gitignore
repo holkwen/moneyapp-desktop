@@ -1,0 +1,16 @@
+bin/
+obj/
+publish/
+tests/out/
+tests/data/
+# never commit financial exports, broker data, passwords or keys
+*.csv
+*.db
+*.moneyapp*
+*.pem
+*.bin
+trades.json*
+prices.json
+
+# real-data tests, only on this PC
+private/

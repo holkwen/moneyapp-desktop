@@ -1,0 +1,59 @@
+using System.Globalization; using System.IO; using System.Windows; using System.Windows.Controls; using System.Windows.Media; using System.Windows.Media.Imaging; using System.Windows.Threading; using MoneyAppDesktop;
+// args: AndroMoney csv, pictures, throwaway .moneyapp file, card export, Rote Karte card export, bank exports
+class P {
+  static int fails; static void Check(string n, bool ok, string info = "") { if (!ok) fails++; Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {n} {info}"); }
+  static Transaction T(long id, string cat, decimal a, string d, string from, string to = "") => new(id, CategoryBook.Empty.KindOf(cat, from, to), "EUR", a, cat, "s", DateOnly.Parse(d, CultureInfo.InvariantCulture), null, from, to, "", "", "");
+  static string Say(BankResult r) => string.Join(" ", r.Findings.OrderBy(f => f.When).ThenBy(f => f.Issue).ThenBy(f => f.BankAmount).Select(f => $"{f.Issue}:{f.BankAmount ?? f.AppAmount}"));
+  [STAThread] static int Main(string[] a) {
+    Console.OutputEncoding = System.Text.Encoding.UTF8; const string pw = "test-password-123"; string shots = a[1], box = a[2], blueFile = a[3], redFile = a[4]; decimal cardEnd = decimal.Parse(a[5], CultureInfo.InvariantCulture); var giroFiles = a[6..];
+    string File1(string name, string rows, bool points = false) { string p = Path.Combine(shots, name); System.IO.File.WriteAllText(p, ";;;;;;;\nBlaue Karte - Buchungen ;;;;;;;\nKonto:;DE00000000000000000000;;;;;;\nVerbraucht:;1,00 €;;;;;;\nTag;Uhrzeit;Nummer;Laden;Art;Unterart;Summe;Bonus\n;;;;;;;\n" + rows, new System.Text.UTF8Encoding(false)); return p; }
+    string R(string d, string t, string what, string amount, string points = "0") => $"{d} ;{t} Uhr;************0000;{what};x;y;{amount} €;{points}\n";
+    string body = R("20.03.2026", "10:00", "Eingelöster Bonus", "0,00", "-500") + R("19.03.2026", "10:00", "Monatsrechnung", "+1.500,25") + R("12.03.2026", "10:00", "Boulangerie", "-30,45") + R("12.03.2026", "11:00", "Metro", "-6,09")
+      + R("12.03.2026", "12:00", "Souvenir", "-4,06") + R("12.03.2026", "13:00", "Museum", "-40,60") + R("11.03.2026", "09:00", "Onlineladen Test AB1CD2EF3", "-11,75") + R("02.03.2026", "18:00", "Shop", "-10,00");
+    string one = File1("blue-1.csv", body + R("01.03.2026", "18:00", "Shop", "-5,00")), two = File1("blue-2.csv", R("25.03.2026", "10:00", "Shop", "-3,00") + body.Replace(" €;0", " €;+9"));
+    var card = BankImporter.Load([one]); Check("read", card.Bookings.Count == 8 && card.Skipped == 0 && card.IsCard && card.Iban == "", $"{card.Bookings.Count}, {card.Skipped} skipped");
+    Check("bill is money in", card.Bookings.Single(b => b.Payee == "Monatsrechnung").Amount == 1500.25m); Check("order number set apart", card.Bookings.Any(b => b is { Payee: "Onlineladen Test", Purpose: "AB1CD2EF3" }));
+    Check("overlap with points added later", BankImporter.Load([one, two]).Bookings.Count == 9, BankImporter.Load([one, two]).Bookings.Count.ToString());
+    // 30.60 + 4.00 + 6.00 happens to be 40.60, the museum with its fee: must not be taken for one booking in parts
+    var l = Ledger.Create([T(1, "A", 30, "2026-03-12", "V"), T(2, "A", 4, "2026-03-12", "V"), T(3, "A", 6, "2026-03-12", "V"), T(4, "A", 40, "2026-03-12", "V"), T(5, "A", 10, "2026-03-02", "V"), T(6, "A", 77, "2026-03-01", "V"), T(7, "A", 5, "2026-03-01", "V")], 0);
+    var r = BankCheck.Run(l, card, "V"); Check("fees found", Say(r) == "Missing:-11,75 Fee:-40,60 Fee:-30,45 Fee:-6,09 Fee:-4,06 Missing:1500,25", Say(r));
+    var plain = BankCheck.Run(l, card with { ForeignFee = 0 }, "V"); Check("only for cards with a fee", plain.Findings.All(f => f.Issue != Issue.Fee));
+    var edits = MainWindow.FeeEdits(l, r, r.Findings.Where(f => f.Issue == Issue.Fee)); Check("fee corrections", edits.Select(e => e.After!.Amount).Order().SequenceEqual([4.06m, 6.09m, 30.45m, 40.60m]) && edits.All(e => e.Before! with { Amount = e.After!.Amount } == e.After));
+    // Rote Karte card: cents, cashback inside the amount or not mentioned
+    string Spk(string d, string what, int cents) => $"\"4000********0000\";\"{d}\";\"{d}\";\"\";\"{what}\";\"\";\"\";\"{cents}\";\"EUR\";\"fertig\"\n"; const string head = "\"Karte\";\"Gebucht\";\"Wert\";\"Art\";\"Text\";\"Kennung\";\"Gegenkonto\";\"Betrag\";\"Einheit\";\"Stand\"\n";
+    string Save(string n, string t) { string p = Path.Combine(shots, n); System.IO.File.WriteAllText(p, t); return p; } string many = string.Concat(Enumerable.Range(10, 12).Select(i => Spk($"{i}.04.26", "Test MarktMusterstadt  DE", -1000 - i)));
+    string spk = Save("red.csv", head + Spk("04.12.26", "ABC*Kantine TestMusterstadt  DE Bonus   0,15 EUR+", -1985) + Spk("03.12.26", "Test BistroPraha 1      CZ 500,00 CZK, KURS 25,000000 inkl. 1,75% Auslandsentgelt EUR   0,35-", -2035)
+      + Spk("02.12.26", "400000XXXXXX0000 AUFLADUNG.1", 9000) + Spk("01.12.26", "Musik Test*AB1CD2EF3www.muster.deDE", -992) + Spk("20.11.26", "Mobilfunk TestMusterstadt  DE", -2000) + Spk("20.11.26", "Mobilfunk TestMusterstadt  DE", -2000) + many + Spk("09.04.26", "Anfangsstand der alten Karte", -5000));
+    var sb = BankImporter.Load([spk]); string Pay(decimal m) => sb.Bookings.First(b => b.Amount == m) is var b ? $"{b.Payee}|{b.Purpose}|{b.Included}" : "";
+    Check("Rote Karte card read", sb.Bookings.Count == 18 && sb.Skipped == 0 && sb.IsCard, $"{sb.Bookings.Count}"); Check("equal purchases stay", sb.Bookings.Count(b => b.Amount == -20) == 2);
+    Check("shop and town", Pay(-19.85m).StartsWith("ABC*Kantine Test|Musterstadt DE") && Pay(-9.92m) == "Musik Test|www.muster.deDE|0" && Pay(90).StartsWith("400000XXXXXX0000|AUFLADUNG."), Pay(-19.85m)); Check("cashback and fee", Pay(-19.85m).EndsWith("|0,15") && Pay(-20.35m).EndsWith("|-0,35"));
+    Check("old balance is the start", sb.Statements.Single() == new Statement(new(2026, 4, 8), -50)); Check("overlap", BankImporter.Load([spk, spk]).Bookings.Count == 18);
+    var sl = Ledger.Create([T(1, "A", 20, "2026-12-03", "S"), T(2, "A", 20, "2026-12-02", "S"), T(3, "A", 9.99m, "2026-11-30", "S"), T(4, "A", 20, "2026-11-20", "S"), T(5, "A", 20, "2026-11-19", "S"), T(6, "T", 90, "2026-12-02", "G", "S"), .. Enumerable.Range(10, 12).Select(i => T(i, "A", 10 + i / 100m, $"2026-04-{i}", "S"))], 0);
+    var sr = BankCheck.Run(sl, sb, "S"); Check("receipts recognised", Say(sr) == "Fee:-9,92 Fee:-20,35 Fee:-19,85" && sr.Matched == 15, $"{Say(sr)}, {sr.Matched}"); Check("titles", string.Join(",", sr.Findings.OrderBy(f => f.When).Select(f => f.Title)) == "Cashback,Foreign fee,Cashback");
+    Check("a current account is left to the other importer", BankImporter.Load([Save("red-giro.csv", head + "\"DE00\";\"02.03.26\";\"02.03.26\";\"x\";\"y\";\"\";\"\";\"-12,50\";\"EUR\";\"fertig\"\n")]).Bookings.Single().Amount == -12.50m);
+    // the sample files together
+    var real = CsvImporter.Load(a[0]); var all = BankImporter.LoadAccounts([blueFile, .. giroFiles, redFile]); var accounts = all.Select(b => BankCheck.BestAccount(real, b)).ToList();
+    Check("three accounts told apart", accounts.SequenceEqual(["Blaue Karte", "Girokonto", "Rote Karte"]), string.Join(", ", accounts)); Check("nothing skipped", all[0].Skipped == 0 && all[0].Bookings.Count > 100, all[0].Bookings.Count.ToString());
+    Check("other bank as before", all[1].Bookings.Count == BankImporter.Load(giroFiles).Bookings.Count && all[1].Iban.Length > 0);
+    var (known, ibans) = MainWindow.Proofs(real, all.Zip(accounts), null); Check("only bills of a card are transfers", known.Where(k => k.Account == "Blaue Karte").Concat(known.Where(k => k.Account == "Rote Karte")).All(k => k.Amount > 0) && ibans.Count == 1);
+    var rv = BankCheck.Run(real, all[0], "Blaue Karte", known, ibans); Console.WriteLine("   " + string.Join(", ", rv.Findings.GroupBy(f => f.Title).Select(g => $"{g.Key} {g.Count()}")));
+    Check("bills match the bank", !rv.Findings.Any(f => f.Bookings.Any(b => b.Payee == "Monatsrechnung")));
+    var rs = BankCheck.Run(real, all[2], "Rote Karte", known, ibans); Console.WriteLine("   " + string.Join(", ", rs.Findings.GroupBy(f => f.Title).Select(g => $"{g.Key} {g.Count()}"))); int cash = rs.Findings.Count(f => f.Issue == Issue.Fee);
+    Check("most Rote Karte bookings explained", cash > 50 && (rs.Matched + cash) * 10 > all[2].Bookings.Count * 9, $"{rs.Matched} + {cash} of {all[2].Bookings.Count}"); Check("Rote Karte balance", rs.Checkpoints[0].Bank == cardEnd && rs.Start!.Bank == -50, rs.Checkpoints[0].Bank.ToString());
+    // correct all fees in a throwaway file
+    var fees = rv.Findings.Where(f => f.Issue == Issue.Fee).ToList(); var boxed = BackupFile.Load(box, pw); var br = BankCheck.Run(boxed, all[0], "Blaue Karte", known, ibans);
+    BackupFile.Save(box, pw, MainWindow.FeeEdits(boxed, br, br.Findings.Where(f => f.Issue == Issue.Fee)), Path.Combine(shots, "copies-cards")); var after = BankCheck.Run(BackupFile.Load(box, pw), all[0], "Blaue Karte", known, ibans);
+    Check("fees corrected in the file", fees.Count > 0 && after.Findings.All(f => f.Issue != Issue.Fee) && after.Matched == br.Matched + fees.Count, $"{fees.Count}");
+    var sbx = BankCheck.Run(BackupFile.Load(box, pw), all[2], "Rote Karte", known, ibans); BackupFile.Save(box, pw, MainWindow.FeeEdits(BackupFile.Load(box, pw), sbx, sbx.Findings.Where(f => f.Issue == Issue.Fee)), Path.Combine(shots, "copies-cards"));
+    var sax = BankCheck.Run(BackupFile.Load(box, pw), all[2], "Rote Karte", known, ibans); Check("cashback corrected in the file", sax.Findings.Count(f => f.Issue == Issue.Fee) <= 3 && sax.Matched >= sbx.Matched + cash - 3, $"{sbx.Matched} -> {sax.Matched}, left {sax.Findings.Count(f => f.Issue == Issue.Fee)}");
+    // the window
+    System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(App).TypeHandle); var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; app.DispatcherUnhandledException += (_, x) => { Check("UI " + x.Exception, false); x.Handled = true; }; Theme.Apply(app, false);
+    MainWindow Open() { var w = new MainWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -5000, Top = 0, ShowInTaskbar = false, ShowActivated = false }; w.Show(); w.Load(a[0]); return w; }
+    void Idle(Window w) { for (int i = 0; i < 3; i++) { w.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); Thread.Sleep(150); } }
+    var w1 = Open(); w1.LoadBank(giroFiles); var pick = (ComboBox)w1.FindName("BankAccountBox"); var sum = (TextBlock)w1.FindName("BankSummary"); Check("bank first", (string)pick.SelectedItem == "Girokonto"); string giro = sum.Text;
+    pick.SelectedItem = "Blaue Karte"; Check("the bank's file is not compared with the card", sum.Text.StartsWith("No export of Blaue Karte") && ((DataGrid)w1.FindName("Findings")).Items.Count == 0, sum.Text); pick.SelectedItem = "Girokonto";
+    w1.LoadBank([blueFile]); Idle(w1); Check("opening the card shows it", (string)pick.SelectedItem == "Blaue Karte", sum.Text);
+    var root = (FrameworkElement)w1.Content; var bmp = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32); bmp.Render(root); var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(bmp)); using (var f = System.IO.File.Create(Path.Combine(shots, "cards.png"))) enc.Save(f);
+    pick.SelectedItem = "Girokonto"; Check("the bank stays open", sum.Text.Split('·')[2] == giro.Split('·')[2], sum.Text); pick.SelectedItem = "Cash"; Check("no file for this account", sum.Text.StartsWith("No export of Cash"), sum.Text); w1.Close();
+    var w2 = Open(); ((TabControl)w2.FindName("Tabs")).SelectedItem = w2.FindName("BankTab"); Idle(w2); var pick2 = (ComboBox)w2.FindName("BankAccountBox"); foreach (string n in new[] { "Girokonto", "Blaue Karte" }) { pick2.SelectedItem = n; Check("remembered: " + n, ((TextBlock)w2.FindName("BankSummary")).Text.Contains("bookings match")); } w2.Close();
+    Console.WriteLine($"failures {fails}"); return fails; } }
