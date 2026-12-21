@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -227,14 +228,30 @@ public static class BackupFile
 
     private static string Encrypt(string salt, int iterations, string password, string plain, string created)
     {
-        byte[] iv = RandomNumberGenerator.GetBytes(12), data = Encoding.UTF8.GetBytes(plain), output = new byte[data.Length + 16]; // iv must be new every time
+        const int version = 2; // the data is compressed with gzip before it is encrypted
+        byte[] iv = RandomNumberGenerator.GetBytes(12), data = Compress(Encoding.UTF8.GetBytes(plain)), output = new byte[data.Length + 16]; // iv must be new every time
         using var aes = new AesGcm(KeyOf(password, salt, iterations), 16);
-        aes.Encrypt(iv, data, output.AsSpan(0, data.Length), output.AsSpan(data.Length), HeaderOf("moneyapp-backup", 1, created, iterations, salt, Convert.ToBase64String(iv)));
+        aes.Encrypt(iv, data, output.AsSpan(0, data.Length), output.AsSpan(data.Length), HeaderOf("moneyapp-backup", version, created, iterations, salt, Convert.ToBase64String(iv)));
         return new JsonObject
         {
-            ["format"] = "moneyapp-backup", ["version"] = 1, ["created"] = created, ["iterations"] = iterations, ["salt"] = salt,
+            ["format"] = "moneyapp-backup", ["version"] = version, ["created"] = created, ["iterations"] = iterations, ["salt"] = salt,
             ["iv"] = Convert.ToBase64String(iv), ["data"] = Convert.ToBase64String(output),
         }.ToJsonString(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+    }
+
+    private static byte[] Compress(byte[] data)
+    {
+        using var output = new MemoryStream();
+        using (var gzip = new GZipStream(output, CompressionLevel.SmallestSize)) gzip.Write(data);
+        return output.ToArray();
+    }
+
+    private static byte[] Decompress(byte[] data)
+    {
+        using var input = new GZipStream(new MemoryStream(data), CompressionMode.Decompress);
+        using var output = new MemoryStream();
+        input.CopyTo(output);
+        return output.ToArray();
     }
 
     private static byte[] HeaderOf(string format, int version, string created, int iterations, string salt, string iv) =>
@@ -257,7 +274,7 @@ public static class BackupFile
         string Get(string name) => b.GetProperty(name).GetString() ?? throw new FormatException();
         int version = b.GetProperty("version").GetInt32(), iterations = b.GetProperty("iterations").GetInt32();
         if (Get("format") != "moneyapp-backup") throw new FormatException();
-        if (version != 1) throw new InvalidDataException("This backup was made by a newer version of MoneyApp.");
+        if (version is not (1 or 2)) throw new InvalidDataException("This backup was made by a newer version of MoneyApp.");
         if (iterations is < 100_000 or > 10_000_000) throw new FormatException();
 
         byte[] header = HeaderOf(Get("format"), version, Get("created"), iterations, Get("salt"), Get("iv"));
@@ -269,7 +286,7 @@ public static class BackupFile
         using var aes = new AesGcm(key, 16);
         try { aes.Decrypt(iv, sealedData.AsSpan(0, plain.Length), sealedData.AsSpan(plain.Length), plain, header); }
         catch (AuthenticationTagMismatchException) { throw new WrongPasswordException(); }
-        return plain;
+        return version == 2 ? Decompress(plain) : plain; // version 1 is not compressed
     }
 
     private static Ledger Read(byte[] plain, string language = "")

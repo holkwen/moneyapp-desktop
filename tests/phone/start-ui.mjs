@@ -57,7 +57,7 @@ try {
   check("starting is the main button", await a.js("[...document.querySelectorAll('#view button.primary')].map(b => b.innerText).join()") === "Start");
   await a.click("Accounts"); check("accounts page leads to the start, too", /Start with your first account/.test(await a.text())); await a.click("Add");
   await a.click("Start"); check("a name is needed", /Enter a name/.test(await a.text())); await a.type("#account-name", "Checking"); await a.type("#account-start", "abc"); await a.click("Start"); check("a clear balance is needed", /Enter the balance/.test(await a.text()));
-  await a.type("#account-start", "1500"); await a.js("document.querySelector('#toast').className=''"); await a.shot("start-1-welcome"); await a.click("Start"); await sleep(300); t = await a.text();
+  await a.type("#account-start", "1500"); await a.js("document.querySelector('#toast').className=''"); await a.shot("start-1-welcome"); await a.click("Start"); for (let i = 0; i < 40 && !(await a.js("!!document.querySelector('#f-category')")); i++) await sleep(150); t = await a.text();
   check("ready to enter", /New entry/.test(t) && await a.js("document.querySelector('#f-from').value") === "Checking");
   const offered = await a.js("[...document.querySelector('#f-category').options].map(o => o.value)"); check("starter categories", offered.includes("Groceries") && !offered.includes("Salary") && !offered.includes("Refunds"), offered.join());
   await a.click("Accounts"); await a.type("#account-name", "Cash"); await a.type("#account-start", "80"); await a.click("Add account"); check("starts in dollars", /\$1,580\.00/.test(await a.text()), await a.text());

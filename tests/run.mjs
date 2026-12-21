@@ -34,7 +34,7 @@ const report = (name, { code, text }) => {
 const groups = JSON.stringify(expected.groups); // an export does not say what categories mean
 const files = { t: shots + "/t", e: shots + "/e", c: shots + "/c", r: shots + "/r", v: shots + "/v", h: shots + "/h", money: out + "/money" };
 await Promise.all(Object.entries(files).map(async ([n, f]) => report("rules-" + n, await run(process.execPath, ["test.mjs", csv, f + ".moneyapp", password, groups], { cwd: phone }))));
-report("rules-usd", await run(process.execPath, ["test.mjs", find(dollars, /^AndroMoney.*\.csv$/), shots + "/usd.moneyapp", password, readFileSync(dollars + "/groups.json", "utf8")], { cwd: phone })); // for the pictures of the guide
+report("rules-usd", await run(process.execPath, ["test.mjs", find(dollars, /^AndroMoney.*\.csv$/), shots + "/usd.moneyapp", password, readFileSync(dollars + "/groups.json", "utf8")], { cwd: phone, env: { ...process.env, MONEYAPP_FILE_VERSION: "1" } })); // for the pictures of the guide; an uncompressed file of version 1, as older versions wrote
 report("test-key", await run("C:/Program Files/Git/usr/bin/openssl.exe", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=script.google.com", "-keyout", out + "/k.pem", "-out", out + "/c.pem"], { env: { ...process.env, MSYS_NO_PATHCONV: "1" } })); // for the stand-in of Google's server
 cpSync(phone, out + "/appcopy", { recursive: true, filter: f => !/[\\/]\.git([\\/]|$)/.test(f) });
 // The phone app in a real browser, next to the tests of the desktop app. rec-ui comes later, as it needs a file those make.

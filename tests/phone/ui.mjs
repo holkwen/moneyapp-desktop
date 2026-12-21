@@ -100,7 +100,7 @@ try {
   await c.click("Create a new file"); await sleep(1200); t = await c.text(); check("file connected", /Sync with money\.moneyapp/.test(t) && /Everything is saved/.test(t), t); await c.shot("12-linked");
   const v1 = await read();
   await c.click("Add"); await c.type("#amount", "3"); await c.click("Lebensmittel"); await c.click("Save"); await sleep(1500);
-  const v2 = await read(); check("saved to the file after an entry", v1 !== v2 && v2.length > 1e5);
+  const v2 = await read(); check("saved to the file after an entry", v1 !== v2 && JSON.parse(v2).version === 2 && v2.length > 1e4 && v2.length < 1e5, v2.length); // compressed
   await c.click("Backup"); check("nothing left to save", /Everything is saved/.test(await c.text()));
   await c.js(`(async()=>{const core=await import('./core.js');const meta=await new Promise(r=>{const q=indexedDB.open('money');q.onsuccess=()=>{const g=q.result.transaction('meta').objectStore('meta').get('meta');g.onsuccess=()=>r(g.result)}});
     const d=await core.decryptBackup(core.readHeader(await(await meta.file.getFile()).text()),meta.key);d.entries.push({...d.entries.at(-1),id:'other-device',cents:500,modified:new Date().toISOString()});
