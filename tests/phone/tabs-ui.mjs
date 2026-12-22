@@ -1,4 +1,5 @@
 // Drives the app in headless Edge with a throwaway profile. Args: csv, scratch dir
+import { actions, SLOW } from "./page.mjs";
 import { spawn } from "node:child_process";
 import { readFileSync, mkdirSync, writeFileSync, readdirSync, rmSync, renameSync } from "node:fs";
 import { dirname } from "node:path";
@@ -11,7 +12,7 @@ let server = spawn(process.execPath, [APP + "/serve.mjs", "8129"], { stdio: "ign
 const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--remote-debugging-port=9359", "--user-data-dir=" + profile.replaceAll("/", "\\"), "--no-first-run", "--lang=de-DE", "about:blank"], { stdio: "ignore" });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const stop = code => { server.kill(); edge.kill(); process.exit(code); };
-setTimeout(() => { console.log("TIMEOUT"); stop(1); }, 40000);
+setTimeout(() => { console.log("TIMEOUT"); stop(1); }, 40000 * SLOW);
 let fails = 0;
 const check = (n, ok, info = "") => { if (!ok) fails++; console.log(ok ? "ok  " : "FAIL", n, ok ? "" : info); };
 let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); try { ver = await (await fetch("http://127.0.0.1:9359/json/version")).json(); } catch {} }
@@ -38,13 +39,12 @@ async function device(dark) {
     go: async () => { await send("Page.navigate", { url: "http://localhost:8129/" }, s); await sleep(900); for (let i = 0; i < 80 && !await js("!!document.querySelector('#nav button')").catch(() => false); i++) await sleep(100); },
     shot: async n => writeFileSync(`${shots}/${n}.png`, Buffer.from((await send("Page.captureScreenshot", {}, s)).data, "base64")),
     text: () => js("document.body.innerText"),
-    click: async t => { const ok = await js(`(()=>{const b=[...document.querySelectorAll('nav button'),...document.querySelectorAll('#view button, #toast button')].find(b=>b.innerText.trim().replace(/\\d+\\+?$/,'')===${JSON.stringify(t)})??[...document.querySelectorAll('#view button')].find(b=>b.innerText.trim().startsWith(${JSON.stringify(t)}));b?.click();return !!b})()`); if (!ok) throw new Error("no button " + t); await sleep(250); },
-    type: (sel, v) => js(`(()=>{const i=document.querySelector(${JSON.stringify(sel)});i.value=${JSON.stringify(v)};i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))})()`),
+    ...actions(js),
     file: async (label, path) => { let result; for (let i = 0; i < 80 && result?.subtype !== "node"; i++) { if (i) await sleep(100); ({ result } = await send("Runtime.evaluate", { expression: `[...document.querySelectorAll('button')].find(b=>b.innerText.startsWith(${JSON.stringify(label)}))?.previousSibling` }, s)); } if (result?.subtype !== "node") throw new Error("no file button " + label + ": " + await js("document.body.innerText")); const before = await js("document.querySelector('#view').innerText"); await send("DOM.setFileInputFiles", { files: [path.replaceAll("/", "\\")], objectId: result.objectId }, s); await sleep(1500); for (let i = 0; i < 80 && await js("document.querySelector('#view').innerText") === before; i++) await sleep(100); } };
 }
 
 const core = await import("file:///" + APP + "/core.js"), PASSWORD = "test-password-123";
-const until = async f => { for (let i = 0; i < 40; i++) { if (await f()) return true; await sleep(150); } return false; };
+const until = async f => { for (let i = 0; i < 40 * SLOW; i++) { if (await f()) return true; await sleep(150); } return false; };
 const add = async (d, amount) => { await d.click("Add"); await d.type("#amount", amount); await d.click("Lebensmittel"); await d.click("Save"); };
 const stored = d => d.js(`new Promise(ok => { const r = indexedDB.open("money"); r.onsuccess = () => { const tx = r.result.transaction(["entries", "meta"]), e = tx.objectStore("entries").getAll(), m = tx.objectStore("meta").get("meta");
   tx.oncomplete = () => { r.result.close(); ok({ cents: e.result.map(x => x.cents), count: e.result.length, deleted: Object.keys(m.result.deleted).length, changes: m.result.changes }); }; }; })`);
@@ -61,7 +61,7 @@ try {
   let s = await stored(a); const before = s.changes;
   await Promise.all([(async () => { for (const x of ["1", "2", "3"]) await add(a, x); })(), (async () => { for (const x of ["4", "5", "6"]) await add(b, x); })()]); await sleep(500);
   s = await stored(a); check("entries saved in both tabs at once", s.count === start.count + 9 && s.changes === before + 6, JSON.stringify([s.count - start.count, s.changes - before]));
-  await a.click("History"); await a.click("7773") .catch(() => {}); await a.js("[...document.querySelectorAll('#view button')].find(b => /7[.,]773[.,]03/.test(b.innerText))?.click()"); await sleep(300); await a.click("Delete"); await sleep(400); await add(b, "8"); await sleep(400);
+  await a.click("History"); await a.js("[...document.querySelectorAll('#view button')].find(b => /7[.,]773[.,]03/.test(b.innerText))?.click()"); await sleep(300); await a.click("Delete"); await sleep(400); await add(b, "8"); await sleep(400);
   s = await stored(a); check("a deletion is remembered after a change in the other tab", s.deleted === start.deleted + 1 && !s.cents.includes(777303), JSON.stringify([s.deleted, s.cents.includes(777303)]));
   await b.click("Add"); await b.type("#amount", "55"); await add(a, "9"); await sleep(400); check("half-typed entry in the other tab stays", await b.js("document.querySelector('#amount').value") === "55");
   check("no script errors", problems.length === 0, problems.join("\n"));

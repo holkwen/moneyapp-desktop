@@ -1,5 +1,6 @@
 // Drives the app in headless Edge with a throwaway profile. Args: csv, scratch dir
 import { fileURLToPath } from "node:url";
+import { actions, SLOW } from "./page.mjs";
 import { spawn } from "node:child_process";
 import https from "node:https";
 import vm from "node:vm";
@@ -17,7 +18,7 @@ let server = spawn(process.execPath, [APP + "/serve.mjs", "8124"], { stdio: "ign
 const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--remote-debugging-port=9334", "--user-data-dir=" + profile.replaceAll("/", "\\"), "--no-first-run", "--ignore-certificate-errors", "--host-resolver-rules=MAP script.google.com 127.0.0.1:8443,MAP script.googleusercontent.com 127.0.0.1:8443", "--lang=de-DE", "about:blank"], { stdio: "ignore" });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const stop = code => { server.kill(); edge.kill(); process.exit(code); };
-setTimeout(() => { console.log("TIMEOUT"); stop(1); }, Number(process.env.DBG ?? 110000));
+setTimeout(() => { console.log("TIMEOUT"); stop(1); }, Number(process.env.DBG ?? 110000) * SLOW);
 let fails = 0;
 const check = (n, ok, info = "") => { if (!ok) fails++; console.log(ok ? "ok  " : "FAIL", n, ok ? "" : info); };
 let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); try { ver = await (await fetch("http://127.0.0.1:9334/json/version")).json(); } catch {} }
@@ -44,8 +45,7 @@ async function device(dark) {
     go: async () => { await send("Page.navigate", { url: "http://localhost:8124/" }, s); await sleep(900); for (let i = 0; i < 80 && !await js("!!document.querySelector('#nav button')").catch(() => false); i++) await sleep(100); },
     shot: async n => writeFileSync(`${shots}/${n}.png`, Buffer.from((await send("Page.captureScreenshot", {}, s)).data, "base64")),
     text: () => js("document.body.innerText"),
-    click: async t => { const ok = await js(`(()=>{const b=[...document.querySelectorAll('nav button'),...document.querySelectorAll('#view button, #toast button')].find(b=>b.innerText.trim().replace(/\\d+\\+?$/,'')===${JSON.stringify(t)})??[...document.querySelectorAll('#view button')].find(b=>b.innerText.trim().startsWith(${JSON.stringify(t)}));b?.click();return !!b})()`); if (!ok) throw new Error("no button " + t); await sleep(250); },
-    type: (sel, v) => js(`(()=>{const i=document.querySelector(${JSON.stringify(sel)});i.value=${JSON.stringify(v)};i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))})()`),
+    ...actions(js),
     file: async (label, path) => { let result; for (let i = 0; i < 80 && result?.subtype !== "node"; i++) { if (i) await sleep(100); ({ result } = await send("Runtime.evaluate", { expression: `[...document.querySelectorAll('button')].find(b=>b.innerText.startsWith(${JSON.stringify(label)}))?.previousSibling` }, s)); } if (result?.subtype !== "node") throw new Error("no file button " + label + ": " + await js("document.body.innerText")); const before = await js("document.querySelector('#view').innerText"); await send("DOM.setFileInputFiles", { files: [path.replaceAll("/", "\\")], objectId: result.objectId }, s); await sleep(1500); for (let i = 0; i < 80 && await js("document.querySelector('#view').innerText") === before; i++) await sleep(100); } };
 }
 
@@ -71,7 +71,7 @@ https.createServer({ key: readFileSync(S + "/k.pem"), cert: readFileSync(S + "/c
 }).listen(8443, "127.0.0.1");
 const core = await import("file:///" + APP + "/core.js");
 const total = async (d, value) => { await d.click("Accounts"); const t = await d.text(); return t.replace(/[.,]/g, "").includes(value); };
-const until = async f => { for (let i = 0; i < 40; i++) { if (await f()) return true; await sleep(150); } return false; };
+const until = async f => { for (let i = 0; i < 40 * SLOW; i++) { if (await f()) return true; await sleep(150); } return false; };
 const add = async (d, amount) => { await d.click("Add"); await d.type("#amount", amount); await d.click("Lebensmittel"); await d.click("Save"); };
 const saved = async d => { await d.click("Backup"); return /Everything is saved/.test(await d.text()); };
 const PASSWORD = "test-password-123", ADDRESS = "https://script.google.com/macros/s/AKfy_test-1/exec";
@@ -95,7 +95,7 @@ try {
   check("both saved", await until(() => saved(a)) && await until(() => saved(b)));
   await a.go(); await b.go(); check("simultaneous entries both kept", await until(() => total(a, cents(-13))) && await until(() => total(b, cents(-13))), await a.text());
   // saving does not wait for a slow network, and an entry made during a sync is not lost
-  delay = 1500; await add(a, "3"); await sleep(1800); const t0 = Date.now(); await add(a, "4"); check("saving does not wait for the network", Date.now() - t0 < 1500 && /Saved 4/.test(await a.text())); await sleep(1500); delay = 0;
+  delay = 1500 * SLOW; await add(a, "3"); await sleep(1800); const t0 = Date.now(); await add(a, "4"); check("saving does not wait for the network", Date.now() - t0 < 1500 * SLOW && /Saved 4/.test(await a.text())); await sleep(1500); delay = 0;
   check("entry made during a sync is sent", await until(() => saved(a)));
   online = false; await add(a, "5"); await sleep(2200); await a.click("Backup"); t = await a.text(); check("offline is explained", /could not be reached/.test(t) && /Changes not saved to the file: 1/.test(t), t); await a.shot("2-offline");
   online = true; await a.go(); check("sent on next opening", await until(() => saved(a)));

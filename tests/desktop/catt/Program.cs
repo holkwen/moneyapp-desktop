@@ -10,7 +10,7 @@ class P {
   static void Press(Window d, string text) => Find(d).OfType<Button>().First(x => (x.Content as string) == text).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
   static void Dialog(Window owner, Action open, Action<Window> act) {
     bool done = false; var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.ApplicationIdle, (_, _) => { if (done || owner.OwnedWindows.Count == 0) return; done = true; var d = owner.OwnedWindows[0]; try { act(d); } catch (Exception x) { Check("dialog " + x, false); d.Close(); } }, w.Dispatcher);
-    var guard = new DispatcherTimer(TimeSpan.FromSeconds(15), DispatcherPriority.Send, (_, _) => { if (owner.OwnedWindows.Count > 0) { Check("dialog stayed open", false); owner.OwnedWindows[0].Close(); } }, w.Dispatcher);
+    var guard = new DispatcherTimer(TimeSpan.FromSeconds(60), DispatcherPriority.Send, (_, _) => { if (owner.OwnedWindows.Count > 0) { Check("dialog stayed open", false); owner.OwnedWindows[0].Close(); } }, w.Dispatcher);
     open(); timer.Stop(); guard.Stop(); Idle(); }
   static void Shot(Window v, string n) { v.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); var rt = (FrameworkElement)v.Content; double m = rt.Margin.Left; var bm = new RenderTargetBitmap((int)(rt.ActualWidth + 2 * m), (int)(rt.ActualHeight + 2 * m), 96, 96, PixelFormats.Pbgra32); bm.Render(v); var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(bm)); using var f = File.Create(Path.Combine(shots, n + ".png")); e.Save(f); }
   static Ledger L() => F<Ledger>(w, "_ledger");

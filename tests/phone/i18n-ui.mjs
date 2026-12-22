@@ -1,4 +1,5 @@
 // Tests phone PWA localization: all 18 European languages (excluding Russian), locale completeness, auto-detect, and live switching in Edge.
+import { SLOW } from "./page.mjs";
 import { spawn } from "node:child_process";
 import { rmSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -40,7 +41,7 @@ const server = spawn(process.execPath, [APP + "/serve.mjs", "8155"], { stdio: "i
 const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--remote-debugging-port=9355", "--user-data-dir=" + profile.replaceAll("/", "\\"), "--no-first-run", "--lang=en-US", "about:blank"], { stdio: "ignore" });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const stop = code => { server.kill(); edge.kill(); process.exit(code); };
-setTimeout(() => { console.log("TIMEOUT"); stop(1); }, 60000);
+setTimeout(() => { console.log("TIMEOUT"); stop(1); }, 60000 * SLOW);
 
 let wsUrl;
 for (let i = 0; i < 40 && !wsUrl; i++) { try { wsUrl = (await (await fetch("http://127.0.0.1:9355/json/version")).json()).webSocketDebuggerUrl; } catch { await sleep(200); } }

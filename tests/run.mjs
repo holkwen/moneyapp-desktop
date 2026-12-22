@@ -3,6 +3,7 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, readdirSync, readFileSync, copyFileSync, cpSync, existsSync, writeFileSync } from "node:fs";
 import { writeSample, writeEnglish } from "./sample.mjs";
+import { availableParallelism } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -11,7 +12,7 @@ const phone = resolve(here, "../../MoneyApp").replaceAll("\\", "/"), out = here 
 const find = (folder, pattern) => { const f = readdirSync(folder).filter(x => pattern.test(x)).sort().at(-1); if (!f) throw new Error(`No file like ${pattern} in ${folder}`); return `${folder}/${f}`; };
 const run = (program, args, options = {}) => new Promise(done => {
   let text = "";
-  const p = spawn(program, args, { windowsHide: true, timeout: 150_000, ...options });
+  const p = spawn(program, args, { windowsHide: true, timeout: 150_000 * (process.env.CI ? 3 : 1), ...options });
   for (const s of [p.stdout, p.stderr]) s.on("data", d => { text += d; });
   p.on("error", e => done({ code: 1, text: String(e) }));
   p.on("close", code => done({ code: code ?? 1, text }));
@@ -51,7 +52,9 @@ const jobs = {
   bankt: [csv, shots, ...banks], editt: [files.e + ".moneyapp", shots, ...banks], invt: [csv, shots, ...brokers, ...banks], catt: [files.c + ".moneyapp", shots],
   hellot: [files.h + ".moneyapp", shots], pricet: ["fake", shots, csv, ...brokers], askt: [shots, csv, blue], visat: [csv, shots, files.v + ".moneyapp", blue, red, String(expected.cardEnd), ...banks], tradet: [shots, csv, ...brokers], rulet: [csv, shots, banks[0]], rect: [files.r + ".moneyapp", shots, ...brokers, csv],
 };
-await Promise.all(Object.entries(jobs).map(async ([n, args]) => report(n, await desktop(n, ...args))));
+// All at once on a big PC. On a small one the programs would starve each other until their dialogs look stuck.
+const left = Object.entries(jobs), window = async () => { for (let job; (job = left.shift());) report(job[0], await desktop(job[0], ...job[1])); };
+await Promise.all(Array.from({ length: Math.max(2, availableParallelism() - 2) }, window));
 
 // the phone app in a real browser, partly with files the desktop app has just saved
 const same = async (name, file) => { const dump = `${out}/${name}.json`, d = await desktop("rect", "dump", file, dump); report(name, d.code ? d : await run(process.execPath, [here + "/phone/parity.mjs", file, dump])); };
