@@ -150,7 +150,7 @@ public static class BankCheck
 {
     private const int Near = 3, Far = 10; // days
 
-    public static decimal AmountIn(Transaction t, string account) => (t.To == account ? t.Amount : 0) - (t.From == account ? t.Amount : 0);
+    public static decimal AmountIn(Transaction t, string account) => t.In(account);
     public static string Describe(Transaction t) => string.Join(" / ", new[] { t.Category, t.Subcategory }.Where(x => x.Length > 0))
         + (t.Kind == Kind.Transfer ? $" ({t.Account})" : "") + (t.Note.Length > 0 ? $", {t.Note}" : "");
     private static string CategoryOf(Transaction t) => t.Kind == Kind.Transfer ? t.Account : $"{t.Category} / {t.Subcategory}";
@@ -163,7 +163,7 @@ public static class BankCheck
     public static int Fitting(Ledger ledger, BankData bank, string account) => Pair(bank, Entries(ledger, bank, account), account, null).Count;
 
     private static List<Transaction> Entries(Ledger ledger, BankData bank, string account) => ledger.Entries
-        .Where(t => t.Touches(account) && t.From != t.To && t.Amount != 0 && t.Date >= bank.First.AddDays(-Far) && t.Date <= bank.Last.AddDays(Far)).ToList();
+        .Where(t => t.Touches(account) && t.From != t.To && t.In(account) != 0 && t.Date >= bank.First.AddDays(-Far) && t.Date <= bank.Last.AddDays(Far)).ToList();
 
     /// <summary>Entered as on the receipt, so without the card's fee for other currencies or its cashback.</summary>
     private static bool IsReceipt(BankData bank, Booking b, Transaction t, string account)
@@ -384,7 +384,7 @@ public static class BankCheck
         {
             var booking = bookings[b];
             // same amount in another account, if the category fits or the amount is too odd to be a coincidence
-            var other = elsewhere.Where(t => t.Signed == booking.Amount && Gap(booking, t) <= Near && !taken.Contains(t)
+            var other = elsewhere.Where(t => t.In(t.From.Length > 0 ? t.From : t.To) == booking.Amount && Gap(booking, t) <= Near && !taken.Contains(t)
                 && (UsualFor(booking) == CategoryOf(t) || (UsualFor(booking) == null && booking.Amount % 1 != 0))).MinBy(t => Gap(booking, t));
             if (other != null)
             {

@@ -101,7 +101,7 @@ public partial class MainWindow
         {
             string account = _ledger!.Entries.Where(t => t.Kind == Kind.Expense && t.Date >= _ledger.Last.AddDays(-90)).GroupBy(t => t.From).MaxBy(g => g.Count())?.Key ?? "";
             var window = new EntryWindow(this, _ledger, new(date, 0, "", "", account, "", ""), isNew: true);
-            if (window.ShowDialog() != true || !Apply([new(null, window.Result)], L.T("Entry added")) || window.Action != EntryAction.SaveAndNew) return;
+            if (window.ShowDialog() != true || !Apply([.. window.Rates, new(null, window.Result)], L.T("Entry added")) || window.Action != EntryAction.SaveAndNew) return;
             date = window.Result.Date;
         }
     }
@@ -113,7 +113,7 @@ public partial class MainWindow
         var window = new EntryWindow(this, _ledger!, proposal ?? before, isNew: false, explanation);
         if (window.ShowDialog() != true) return;
         if (window.Action == EntryAction.Delete) Apply([new(before, null)], L.T("Entry deleted"));
-        else if (window.Result != before) Apply([new(before, window.Result)], L.T("Entry changed"));
+        else if (window.Result != before) Apply([.. window.Rates, new(before, window.Result)], L.T("Entry changed"));
     }
 
     private void OnTransactionDoubleClick(object sender, MouseButtonEventArgs e) { if (Clicked<Transaction>(e) is { } t) EditEntry(t); }
@@ -123,7 +123,7 @@ public partial class MainWindow
     {
         var chosen = Transactions.SelectedItems.Cast<Transaction>().ToList();
         if (chosen.Count == 0 || !CanEdit()) return;
-        string what = chosen.Count == 1 ? $"{chosen[0].Date:d}   {BankCheck.Describe(chosen[0])}   {Money.Full(chosen[0].Amount)}" : L.F("{0} entries", chosen.Count);
+        string what = chosen.Count == 1 ? $"{chosen[0].Date:d}   {BankCheck.Describe(chosen[0])}   {(chosen[0].InAccounts is { Length: > 0 } moved ? moved : Money.Full(chosen[0].Amount))}" : L.F("{0} entries", chosen.Count);
         if (MessageBox.Show(this, L.T("Delete this from all your devices?") + $"\n\n{what}", Title, MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         Apply(chosen.Select(t => new Edit(NewEntry.Of(t), null)).ToList(), chosen.Count == 1 ? L.T("Entry deleted") : L.F("{0} entries deleted", chosen.Count));
     }
@@ -188,19 +188,35 @@ public partial class MainWindow
     {
         if (!CanEdit()) return;
         var window = new BalanceWindow(this, _ledger!, account);
-        if (window.ShowDialog() == true && BalanceEdit(_ledger!, window.Account, window.Balance) is { } edit)
-            Apply([edit], account == null ? L.F("{0} added", window.Account) : L.F("{0} is now {1}", account, Money.Full(window.Balance)));
+        if (window.ShowDialog() == true && BalanceEdit(_ledger!, window.Account, window.Balance, window.Code, window.Rate) is { } edit)
+            Apply([.. account == null ? CurrencyEdits(_ledger!, window) : [], edit], account == null ? L.F("{0} added", window.Account) : L.F("{0} is now {1}", account, Money.In(window.Balance, window.Code)));
+    }
+
+    /// <summary>What has to be saved before a new account: its rate and its currency.</summary>
+    private static IEnumerable<Edit> CurrencyEdits(Ledger ledger, BalanceWindow window)
+    {
+        if (window.Code.Length > 0 && ledger.Rates.RateEdit(window.Code, DateOnly.FromDateTime(DateTime.Today), window.Rate!.Value, window.CodeName) is { } rate) yield return rate;
+        if (ledger.Rates.Of(window.Account) is var old && old != window.Code) yield return new(null, null) { Account = new(window.Account, old, window.Code) }; // the name may have been used before
+    }
+
+    private void OnRates(object sender, RoutedEventArgs e)
+    {
+        if (!CanEdit()) return;
+        var window = new RatesWindow(this, _ledger!.Rates, _ledger.OtherCurrencies);
+        if (window.ShowDialog() == true && window.Edits.Count > 0) Apply(window.Edits, L.T("Exchange rates changed"));
     }
 
     /// <summary>Changes only the opening balance, like the phone app does. Null if the balance is already right.</summary>
-    public static Edit? BalanceEdit(Ledger ledger, string account, decimal target)
+    public static Edit? BalanceEdit(Ledger ledger, string account, decimal target, string? code = null, decimal? rate = null)
     {
+        code ??= ledger.Rates.Of(account);
         bool known = ledger.Balances(DateOnly.MaxValue).TryGetValue(account, out decimal now);
         if (known && now == target) return null;
         var old = ledger.All.FirstOrDefault(t => t.Kind == Kind.Opening && t.Touches(account));
-        decimal start = (old == null ? 0 : old.To == account ? old.Amount : -old.Amount) + target - now;
+        decimal start = (old == null ? 0 : old.In(account)) + target - now;
         var before = old == null ? null : NewEntry.Of(old);
         return new(before, (before ?? new(DateOnly.MinValue, 0, "", "", "", "", "") { Opening = true }) with
-            { Amount = Math.Abs(start), From = start < 0 ? account : "", To = start < 0 ? "" : account });
+            { Amount = code.Length == 0 ? Math.Abs(start) : CurrencyBook.ToMain(Math.Abs(start), rate ?? ledger.Rates.Rate(code, DateOnly.MaxValue)?.Rate ?? 0),
+              FromAmount = code.Length > 0 && start < 0 ? -start : null, ToAmount = code.Length > 0 && start >= 0 ? start : null, From = start < 0 ? account : "", To = start < 0 ? "" : account });
     }
 }

@@ -72,6 +72,10 @@ public static class Money
     }
 
     public static string Full(decimal v) => Code.Length == 0 ? v.ToString("N2") : v.ToString("C2", _format);
+    /// <summary>An amount in the currency of an account; an empty code is the main one.</summary>
+    public static string In(decimal v, string code) => code.Length == 0 ? Full(v) : CurrencyBook.National(code) ? v.ToString("C2", Format(code)) : $"{v:#,##0.########} {code}";
+    /// <summary>An amount as it is put into a field.</summary>
+    public static string Plain(decimal v, string code) => v.ToString(CurrencyBook.National(code) ? "0.00" : "0.########", CultureInfo.CurrentCulture);
     public static string Whole(decimal v) => Code.Length == 0 ? Math.Round(v).ToString("N0") : Math.Round(v).ToString("C0", _format);
     public static string Axis(double v, bool compact) => compact ? (v / 1000).ToString("0.#") + "K" : v.ToString("N0");
 }

@@ -33,6 +33,17 @@ The app opens the last file by itself. With **Remember on this PC**, it doesn't 
 - The app saves every change at once. If the phone changed the file meanwhile, the window shows it when you come back; F5 reads it again.
 - **Language:** the app follows your Windows language automatically (18 European languages supported). Use the language menu in the top-right toolbar to switch anytime.
 
+### Several currencies
+
+The file has one main currency, which reports and totals use. Each further account can have its own: choose it under **Add…**, or **Other currency…** for anything else, with a short code of your own. Give the exchange rate once; an account keeps its currency.
+
+- **Transfers** between currencies: enter what you sent, then either what arrived or the rate. The other one is worked out. The button **1 EUR =** turns the rate round.
+- **Expenses and income** are entered in the account's currency. The app suggests your last rate, which you can change.
+- Every entry keeps the rate it was made with, so past months never change. Balances use your newest rate; **Rates…** on the **Overview** tab updates it.
+- The bank check compares in the account's own currency.
+
+Update the app on **all** your devices, including the phone, before you add the first account in another currency: older versions can't open the file after that, and say so.
+
 ## Comparing with the bank
 
 ![Bank check](docs/3-bank.png)

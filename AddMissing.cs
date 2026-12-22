@@ -66,11 +66,11 @@ public sealed class MissingRow(Finding finding, List<EntryChoice> choices, Entry
     }
     private void Changed(string name) => PropertyChanged?.Invoke(this, new(name));
 
-    public NewEntry ToEntry(string account)
+    public NewEntry ToEntry(string account, CurrencyBook? rates = null)
     {
         bool outgoing = Amount < 0;
-        return new(DateOnly.FromDateTime(When), Math.Abs(Amount), _choice!.Category, _choice.Subcategory,
-            outgoing ? account : _choice.OtherAccount, outgoing ? _choice.OtherAccount : account, Note.Trim());
+        return (rates ?? CurrencyBook.Empty).Fill(new(DateOnly.FromDateTime(When), Math.Abs(Amount), _choice!.Category, _choice.Subcategory,
+            outgoing ? account : _choice.OtherAccount, outgoing ? _choice.OtherAccount : account, Note.Trim()), account, Math.Abs(Amount));
     }
 }
 

@@ -23,11 +23,25 @@ public static partial class AmountText
         return whole.Length > 12 ? null : decimal.Parse(whole, CultureInfo.InvariantCulture) + decimal.Parse(cents, CultureInfo.InvariantCulture) / 100;
     }
 
-    public static decimal? ParseSigned(string text)
+    [GeneratedRegex(@"^(\d+)(?:[.,](\d+))?$|^(\d{1,3}(?:\.\d{3})+),(\d+)$|^(\d{1,3}(?:,\d{3})+)\.(\d+)$|^(\d{1,3}(?:\.\d{3}){2,}|\d{1,3}(?:,\d{3}){2,})$")] private static partial Regex Fine();
+
+    /// <summary>For a currency with that many decimals. With more than two, a single separator is always the decimal one: 1.234 BTC.</summary>
+    public static decimal? Parse(string text, int decimals)
+    {
+        if (decimals == 2) return Parse(text);
+        var parts = Fine().Match(Regex.Replace(text, @"[\s'\p{Sc}]", "")).Groups.Cast<Group>().Skip(1).Where(g => g.Success).Select(g => g.Value).ToList();
+        if (parts.Count == 0 || parts.Count > 1 && parts[1].Length > decimals) return null;
+        string whole = Regex.Replace(parts[0], "[.,]", "");
+        if (whole.Length > 16) return null;
+        decimal value = decimal.Parse($"{whole}.{(parts.Count > 1 ? parts[1] : "0")}", CultureInfo.InvariantCulture);
+        return value * (decimal)Math.Pow(10, decimals) <= CurrencyBook.MaxUnits ? value : null;
+    }
+
+    public static decimal? ParseSigned(string text, int decimals = 2)
     {
         string s = text.Trim();
         bool minus = s.StartsWith('-') || s.StartsWith('−');
-        return Parse(minus ? s[1..] : s) is { } v ? (minus ? -v : v) : null;
+        return Parse(minus ? s[1..] : s, decimals) is { } v ? (minus ? -v : v) : null;
     }
 }
 
@@ -95,11 +109,19 @@ public sealed class EntryWindow : FormWindow
     private readonly ComboBox _type = new() { ItemsSource = new[] { L.T("Expense"), L.T("Income"), L.T("Transfer") } }, _category = new() { IsEditable = true }, _sub = new() { IsEditable = true }, _from = new(), _to = new();
     private readonly DatePicker _date = new();
     private readonly TextBox _amount = new(), _note = new();
-    private readonly TextBlock _fromLabel, _toLabel;
+    private readonly TextBlock _fromLabel, _toLabel, _amountLabel, _gotLabel, _rateLabel, _worth;
+    private readonly TextBox _got = new();
+    private readonly RateField _rate = new();
+    private readonly (decimal Sent, decimal Got, decimal Value)? _before; // the entry that is being changed
+    private readonly string _beforePair = "";
+    private string _a = "", _b = "";
+    private bool _gotTyped;
     private bool _filling = true;
 
     public EntryAction Action { get; private set; }
     public NewEntry Result { get; private set; }
+    /// <summary>The rate the user gave with it, to be saved before the entry.</summary>
+    public IReadOnlyList<Edit> Rates { get; private set; } = [];
 
     public EntryWindow(Window owner, Ledger ledger, NewEntry start, bool isNew, string? explanation = null) : base(owner, isNew ? L.T("New entry") : L.T("Edit entry"), 500)
     {
@@ -111,12 +133,16 @@ public sealed class EntryWindow : FormWindow
             Intro.Children.Add(t);
         }
         Row(L.T("Type"), _type);
-        Row(L.T("Amount"), _amount);
+        _amountLabel = Row(L.T("Amount"), _amount);
         Row(L.T("Date"), _date);
         Row(L.T("Category"), _category);
         Row(L.T("Subcategory"), _sub);
         _fromLabel = Row(L.T("From"), _from);
         _toLabel = Row(L.T("To"), _to);
+        _gotLabel = Row("", _got);
+        _rateLabel = Row(L.T("Exchange rate"), _rate);
+        _worth = Quiet("");
+        Row("", _worth);
         Row(L.T("Note"), _note);
 
         AddButton(L.T("Cancel"), Dock.Right, null);
@@ -128,7 +154,7 @@ public sealed class EntryWindow : FormWindow
         _from.ItemsSource = accounts;
         _to.ItemsSource = accounts;
         _type.SelectedIndex = start.From.Length > 0 && start.To.Length > 0 ? 2 : start.To.Length > 0 ? 1 : 0;
-        _amount.Text = start.Amount == 0 ? "" : start.Amount.ToString("0.00", CultureInfo.CurrentCulture);
+        _amount.Text = start.Amount == 0 && start.FromAmount is null or 0 && start.ToAmount is null or 0 ? "" : Money.Plain(Sent(start), ledger.Rates.Of(start.From.Length > 0 ? start.From : start.To));
         _date.SelectedDate = start.Date.ToDateTime(TimeOnly.MinValue);
         _from.SelectedItem = start.From;
         _to.SelectedItem = start.To;
@@ -138,12 +164,79 @@ public sealed class EntryWindow : FormWindow
         FillSubcategories();
         _sub.Text = start.Subcategory;
         ShowAccounts();
+        (_a, _b) = Sides();
+        if (!isNew) (_before, _beforePair) = ((Sent(start), Got(start), start.Amount), $"{_a}|{_b}");
+        if (_a != _b && start.Amount != 0) (_got.Text, _gotTyped) = (Money.Plain(Got(start), _b), true);
+        _rate.Use(_a, _a == _b ? "" : _b);
+        ShowDeal();
         _filling = false;
 
+        _amount.TextChanged += (_, _) => ShowDeal();
+        _got.TextChanged += (_, _) => { if (_filling) return; _gotTyped = _got.Text.Trim().Length > 0; if (_gotTyped) ForgetRate(); ShowDeal(); };
+        _got.LostKeyboardFocus += (_, _) => { if (!_gotTyped) ShowDeal(); };
+        _rate.Changed += () => { if (_rate.Typed) _gotTyped = false; ShowDeal(); };
+        _date.SelectedDateChanged += (_, _) => ShowDeal();
+        _from.SelectionChanged += (_, _) => AccountsChanged();
+        _to.SelectionChanged += (_, _) => AccountsChanged();
         _type.SelectionChanged += (_, _) => { if (!_filling) TypeChanged(); };
         _category.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => { if (!_filling) CategoryChanged(); }));
         _sub.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => { if (!_filling) SuggestAccount(); }));
         Loaded += (_, _) => { _amount.Focus(); _amount.SelectAll(); };
+    }
+
+    private static decimal Sent(NewEntry e) => (e.From.Length > 0 ? e.FromAmount : e.ToAmount) ?? e.Amount;
+    private static decimal Got(NewEntry e) => (e.To.Length > 0 ? e.ToAmount : e.FromAmount) ?? e.Amount;
+
+    /// <summary>The currencies on both sides; the same twice if only one account is involved.</summary>
+    private (string, string) Sides()
+    {
+        string from = _ledger.Rates.Of(_from.SelectedItem as string ?? ""), to = _ledger.Rates.Of(_to.SelectedItem as string ?? "");
+        return _type.SelectedIndex switch { 0 => (from, from), 1 => (to, to), _ => (from, to) };
+    }
+
+    private void AccountsChanged()
+    {
+        if (Sides() is var sides && sides != (_a, _b))
+        {
+            ((_a, _b), _gotTyped) = (sides, false);
+            _rate.Use(_a, _a == _b ? "" : _b);
+        }
+        ShowDeal();
+    }
+
+    private void ForgetRate()
+    {
+        _rate.Use("", "");
+        _rate.Use(_a, _b);
+    }
+
+    private DateOnly Day => _date.SelectedDate is { } d ? DateOnly.FromDateTime(d) : DateOnly.FromDateTime(DateTime.Today);
+    private (decimal, decimal, decimal)? Before => _beforePair == $"{_a}|{_b}" ? _before : null;
+
+    private Deal Work() => _ledger.Rates.Work(_a, _b, Day, AmountText.Parse(_amount.Text, _ledger.Rates.Decimals(_a)), _gotTyped, AmountText.Parse(_got.Text, _ledger.Rates.Decimals(_b)), _rate.Typed, _rate.Rate, Before);
+
+    /// <summary>Shows what follows from the field that was changed, without touching that field.</summary>
+    private void ShowDeal()
+    {
+        bool two = _a != _b, others = two || _a.Length > 0, was = _filling;
+        _got.Visibility = _gotLabel.Visibility = two ? Visibility.Visible : Visibility.Collapsed;
+        _rate.Visibility = _rateLabel.Visibility = _worth.Visibility = others ? Visibility.Visible : Visibility.Collapsed;
+        _amountLabel.Text = others ? $"{L.T("Amount")}, {(_a.Length > 0 ? _a : Money.Code)}" : L.T("Amount");
+        if (!others) return;
+        _gotLabel.Text = L.F("Received, {0}", _b.Length > 0 ? _b : Money.Code);
+        decimal? known = _ledger.Rates.Known(_a, _b, Day, Before);
+        _rate.Suggest(known, _gotTyped ? null : known);
+        var deal = Work();
+        _filling = true;
+        if (two && !_gotTyped && !_got.IsKeyboardFocused) _got.Text = deal.Got is > 0 and var got ? Money.Plain(got, _b) : "";
+        _filling = was;
+        if (_gotTyped) _rate.Suggest(known, deal.Rate);
+        var last = _ledger.Rates.Rate(_a.Length > 0 ? _a : _b, Day);
+        _worth.Text = string.Join(" ", new[]
+        {
+            deal.Value is { } value && _a.Length > 0 && (!two || _b.Length > 0) ? L.F("Counts as {0}.", Money.Full(value)) : "",
+            !_rate.Typed && !_gotTyped && Before == null && last != null ? L.F("Your rate of {0:d}. Change it if it was different.", last.Value.Date) : "",
+        }.Where(x => x.Length > 0));
     }
 
     private IEnumerable<Transaction> Known(int type) => _ledger.Entries.Where(t => type == (t.Kind == Kind.Transfer ? 2 : t.From.Length > 0 ? 0 : 1));
@@ -181,6 +274,7 @@ public sealed class EntryWindow : FormWindow
         if (usual != null || !_sub.Items.Contains(_sub.Text)) _sub.Text = usual?.Subcategory ?? "";
         ShowAccounts();
         _filling = false;
+        AccountsChanged();
     }
 
     private void CategoryChanged()
@@ -211,13 +305,19 @@ public sealed class EntryWindow : FormWindow
     {
         int type = _type.SelectedIndex;
         string from = type == 1 ? "" : _from.SelectedItem as string ?? "", to = type == 0 ? "" : _to.SelectedItem as string ?? "", category = _category.Text.Trim();
-        if (AmountText.Parse(_amount.Text) is not { } amount || amount == 0) return Fail(L.T("Enter an amount, such as 12,50."));
+        var deal = Work();
+        if (deal.Sent is not > 0) return Fail(L.T("Enter an amount, such as 12,50."));
         if (_date.SelectedDate is not { } day) return Fail(L.T("Choose a date."));
         if (category.Length == 0) return Fail(L.T("Choose or type a category."));
         if ((type != 1 && from.Length == 0) || (type != 0 && to.Length == 0)) return Fail(L.T("Choose an account."));
         if (from == to) return Fail(L.T("Choose two different accounts."));
+        if (deal.Got is not > 0 && (_gotTyped || deal.Rate != null)) return Fail(L.T("Enter the amount received."));
+        if (deal.Value is not { } amount || deal.Got is not { } got) return Fail(L.T("Enter the exchange rate."));
+        if (amount * 100 > CurrencyBook.MaxUnits || got * (decimal)Math.Pow(10, _ledger.Rates.Decimals(_b)) > CurrencyBook.MaxUnits) return Fail(L.T("Enter an amount, such as 12,50."));
+        Rates = deal.Note is { } note && _ledger.Rates.RateEdit(note.Code, DateOnly.FromDateTime(day), note.Rate) is { } edit ? [edit] : [];
         string time = !_isNew ? _start.Time : _start.Amount == 0 && day.Date == DateTime.Today ? DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture) : "";
-        Result = _start with { Amount = amount, Date = DateOnly.FromDateTime(day), Time = time, Category = category, Subcategory = _sub.Text.Trim(), From = from, To = to, Note = _note.Text.Trim() };
+        Result = _start with { Amount = amount, Date = DateOnly.FromDateTime(day), Time = time, Category = category, Subcategory = _sub.Text.Trim(), From = from, To = to, Note = _note.Text.Trim(),
+            FromAmount = type != 1 && _a.Length > 0 ? deal.Sent : null, ToAmount = type != 0 && _b.Length > 0 ? got : null };
         return true;
     }
 }
@@ -229,6 +329,15 @@ public sealed class BalanceWindow : FormWindow
 
     public string Account { get; private set; } = "";
     public decimal Balance { get; private set; }
+    /// <summary>The currency of a new account and its name; empty for the main one.</summary>
+    public string Code { get; private set; } = "";
+    public string CodeName => _currency.SelectedIndex == _currency.Items.Count - 1 ? _codeName.Text.Trim() : "";
+    public decimal? Rate { get; private set; }
+
+    private sealed record Currency(string Code, string Text) { public override string ToString() => Text; }
+    private readonly ComboBox _currency = new();
+    private readonly TextBox _code = new() { MaxLength = 10, CharacterCasing = CharacterCasing.Upper }, _codeName = new();
+    private readonly RateField _rate = new();
 
     public BalanceWindow(Window owner, Ledger ledger, string? account) : base(owner, account == null ? L.T("Add account") : L.T("Correct balance"), 460)
     {
@@ -237,11 +346,37 @@ public sealed class BalanceWindow : FormWindow
             : L.T("First enter any missing transactions. Then type the real balance, for example from your bank. The difference goes into the account's opening balance, so it does not count as income or an expense. Earlier balances change by the same amount."));
         text.Margin = new(0, 0, 0, 12);
         Intro.Children.Add(text);
-        if (account == null) Row(L.T("Name"), _name);
+        var book = ledger.Rates;
+        string NewCode() => (_currency.SelectedIndex == _currency.Items.Count - 1 ? _code.Text.Trim().ToUpperInvariant() : ((Currency)_currency.SelectedItem).Code) is var c && c == Money.Code ? "" : c;
+        if (account == null)
+        {
+            Row(L.T("Name"), _name);
+            Row(L.T("Currency"), _currency);
+            var own = new[] { (Row(L.T("Short code"), _code), _code), (Row(L.T("Full name"), _codeName), _codeName) };
+            var rateLabel = Row(L.T("Exchange rate"), _rate);
+            _currency.ItemsSource = NewFileWindow.Currencies.Concat(CurrencyBook.Coins.Keys).Concat(book.Currencies.Keys).Distinct().Where(c => c != Money.Code)
+                .Select(c => new Currency(c, book.Title(c))).Prepend(new("", Money.Code)).Append(new("", L.T("Other currency…"))).ToList();
+            void Show()
+            {
+                bool typed = _currency.SelectedIndex == _currency.Items.Count - 1;
+                foreach (var (label, box) in own) label.Visibility = box.Visibility = typed ? Visibility.Visible : Visibility.Collapsed;
+                string code = NewCode();
+                rateLabel.Visibility = _rate.Visibility = code.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+                if (code.Length == 0) return;
+                decimal? last = book.Rate(code, DateOnly.MaxValue)?.Rate;
+                _rate.Use(code, "");
+                _rate.Suggest(last, last);
+            }
+            _rate.Changed += () => { if (!_rate.Typed) Show(); };
+            _currency.SelectedIndex = 0;
+            _currency.SelectionChanged += (_, _) => Show();
+            _code.TextChanged += (_, _) => Show();
+            Show();
+        }
         else
         {
             Row(L.T("Account"), Quiet(account));
-            Row(L.T("In the app"), Quiet(Money.Full(balances[account])));
+            Row(L.T("In the app"), Quiet(Money.In(balances[account], book.Of(account))));
         }
         Row(account == null ? L.T("Balance now") : L.T("Real balance"), _balance);
         AddButton(L.T("Cancel"), Dock.Right, null);
@@ -250,8 +385,12 @@ public sealed class BalanceWindow : FormWindow
             string name = account ?? _name.Text.Trim();
             if (name.Length == 0) { Fail(L.T("Enter a name.")); return; }
             if (account == null && balances.ContainsKey(name)) { Fail(L.T("That account already exists.")); return; }
-            if (AmountText.ParseSigned(_balance.Text) is not { } value) { Fail(L.T("Enter the balance as a number, such as 12,50 or -12,50.")); return; }
-            (Account, Balance) = (name, value);
+            string code = account == null ? NewCode() : book.Of(account);
+            if (account == null && _currency.SelectedIndex == _currency.Items.Count - 1 && !Regex.IsMatch(_code.Text.Trim().ToUpperInvariant(), "^[A-Z0-9]{2,10}$")) { Fail(L.T("Enter a short code with 2 to 10 letters or digits.")); return; }
+            decimal? rate = code.Length == 0 ? null : account == null && _rate.Typed ? _rate.Rate : book.Rate(code, DateOnly.MaxValue)?.Rate;
+            if (account == null && code.Length > 0 && rate == null) { Fail(L.T("Enter the exchange rate.")); return; }
+            if (AmountText.ParseSigned(_balance.Text, book.Decimals(code)) is not { } value || Math.Abs(value) * (rate ?? 1) * 100 > CurrencyBook.MaxUnits) { Fail(L.T("Enter the balance as a number, such as 12,50 or -12,50.")); return; }
+            (Account, Balance, Code, Rate) = (name, value, code, rate);
             DialogResult = true;
         }).IsDefault = true;
         Loaded += (_, _) => (account == null ? _name : _balance).Focus();

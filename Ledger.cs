@@ -17,6 +17,23 @@ public sealed record Transaction(
     public string Uid { get; init; } = "";
     /// <summary>Category and subcategory as in the file, whatever names are shown.</summary>
     public string Key { get; init; } = "";
+    // Amount is the value in the main currency. On an account in another one, this is what really moved there, as in the file.
+    public decimal? FromAmount { get; init; }
+    public decimal? ToAmount { get; init; }
+    public string FromCode { get; init; } = "";
+    public string ToCode { get; init; } = "";
+    /// <summary>The change of an account's balance, in its own currency.</summary>
+    public decimal In(string account) => (To == account ? ToAmount ?? Amount : 0) - (From == account ? FromAmount ?? Amount : 0);
+    /// <summary>What moved on accounts in other currencies, for the list; empty if there are none.</summary>
+    public string InAccounts
+    {
+        get
+        {
+            if (FromCode.Length + ToCode.Length == 0) return "";
+            string from = Money.In(FromAmount ?? Amount, FromCode), to = Money.In(ToAmount ?? Amount, ToCode);
+            return From.Length == 0 ? to : To.Length == 0 ? "-" + from : FromCode == ToCode ? from : $"{from} → {to}";
+        }
+    }
     public DateTime When => Date.ToDateTime(Time ?? TimeOnly.MinValue);
     public string TimeText => Time?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "";
     /// <summary>Negative when money leaves; transfers stay positive because they change no total.</summary>
@@ -53,15 +70,17 @@ public sealed class Ledger
     public required IReadOnlyList<Transaction> Entries { get; init; } // without opening balances
     public required int Skipped { get; init; }
     public CategoryBook Categories { get; init; } = CategoryBook.Empty;
+    /// <summary>Accounts in other currencies, and the rates.</summary>
+    public CurrencyBook Rates { get; init; } = CurrencyBook.Empty;
     /// <summary>The last prices saved in the file, as one record.</summary>
     public System.Text.Json.Nodes.JsonObject? Prices { get; init; }
     /// <summary>Broker data saved in the file, by id, without deleted records and prices. Empty for files that have none.</summary>
     public IReadOnlyDictionary<string, System.Text.Json.Nodes.JsonObject> Records { get; init; } = new Dictionary<string, System.Text.Json.Nodes.JsonObject>();
 
-    public static Ledger Create(List<Transaction> all, int skipped, CategoryBook? categories = null, Dictionary<string, System.Text.Json.Nodes.JsonObject>? records = null)
+    public static Ledger Create(List<Transaction> all, int skipped, CategoryBook? categories = null, Dictionary<string, System.Text.Json.Nodes.JsonObject>? records = null, CurrencyBook? rates = null)
     {
         var entries = all.Where(t => t.Kind != Kind.Opening).OrderBy(t => t.When).ThenBy(t => t.Id).ToList();
-        return new Ledger { All = all, Entries = entries, Skipped = skipped, Categories = categories ?? CategoryBook.Empty, Records = records?.Where(r => r.Key != BrokerRecords.PricesId).ToDictionary() ?? [], Prices = records?.GetValueOrDefault(BrokerRecords.PricesId) };
+        return new Ledger { All = all, Entries = entries, Skipped = skipped, Categories = categories ?? CategoryBook.Empty, Rates = rates ?? CurrencyBook.Empty, Records = records?.Where(r => r.Key != BrokerRecords.PricesId).ToDictionary() ?? [], Prices = records?.GetValueOrDefault(BrokerRecords.PricesId) };
     }
 
     // a new file has only opening balances
@@ -92,6 +111,13 @@ public sealed class Ledger
 
     public static decimal Total(IEnumerable<Transaction> items, Flow flow) => items.Where(t => t.Flow == flow).Sum(t => t.FlowAmount);
 
+    /// <summary>The other currencies of accounts in use.</summary>
+    public IReadOnlyList<string> OtherCurrencies => All.SelectMany(t => new[] { t.FromCode, t.ToCode }).Where(c => c.Length > 0).Distinct().Order(StringComparer.Ordinal).ToList();
+
+    /// <summary>The balances in the main currency. The newest rates count for the end of the data, those of the time for earlier days.</summary>
+    public Dictionary<string, decimal> Worth(DateOnly at) => Balances(at).ToDictionary(b => b.Key, b => Rates.Worth(b.Key, b.Value, at >= Last ? DateOnly.MaxValue : at));
+
+    /// <summary>Each account in its own currency.</summary>
     public Dictionary<string, decimal> Balances(DateOnly at)
     {
         var result = new Dictionary<string, decimal>();
@@ -100,8 +126,8 @@ public sealed class Ledger
             if (t.From.Length > 0) result.TryAdd(t.From, 0);
             if (t.To.Length > 0) result.TryAdd(t.To, 0);
             if (t.Kind != Kind.Opening && t.Date > at) continue;
-            if (t.From.Length > 0) result[t.From] -= t.Amount;
-            if (t.To.Length > 0) result[t.To] += t.Amount;
+            if (t.From.Length > 0) result[t.From] -= t.FromAmount ?? t.Amount;
+            if (t.To.Length > 0) result[t.To] += t.ToAmount ?? t.Amount;
         }
         return result;
     }
@@ -109,14 +135,17 @@ public sealed class Ledger
     public IReadOnlyList<MonthRow> Months(Period p)
     {
         var byMonth = In(p).ToLookup(t => new DateOnly(t.Date.Year, t.Date.Month, 1));
-        decimal worth = Balances(p.From.AddDays(-1)).Values.Sum();
+        bool others = OtherCurrencies.Count > 0; // then rates change the total, too
+        decimal worth = others ? 0 : Balances(p.From.AddDays(-1)).Values.Sum();
         var rows = new List<MonthRow>();
         for (var m = new DateOnly(p.From.Year, p.From.Month, 1); m <= p.To; m = m.AddMonths(1))
         {
             decimal inc = Total(byMonth[m], Flow.Income);
             decimal exp = Total(byMonth[m], Flow.Expense);
             decimal invested = Total(byMonth[m], Flow.Investment);
-            worth += inc - exp - invested + byMonth[m].Where(t => t.Kind == Kind.Correction).Sum(t => t.Signed);
+            var end = m.AddMonths(1).AddDays(-1);
+            if (others) worth = Worth(end < p.To ? end : p.To).Values.Sum();
+            else worth += inc - exp - invested + byMonth[m].Where(t => t.Kind == Kind.Correction).Sum(t => t.Signed);
             rows.Add(new(m, inc, exp, invested, worth));
         }
         return rows;

@@ -11,7 +11,7 @@ public sealed class NewFileWindow : FormWindow
 {
     public const int MinPassword = 12; // as on the phone
     // Amounts are kept in hundredths, so currencies with three decimals are not offered. The same list as in MoneyApp\core.js.
-    private static readonly string[] Currencies = ["AUD", "BRL", "CAD", "CHF", "CNY", "CZK", "DKK", "EUR", "GBP", "HKD", "HUF", "ILS", "INR", "JPY", "MXN", "NOK", "NZD", "PLN", "RON", "SEK", "SGD", "TRY", "UAH", "USD", "ZAR"];
+    public static readonly string[] Currencies = ["AUD", "BRL", "CAD", "CHF", "CNY", "CZK", "DKK", "EUR", "GBP", "HKD", "HUF", "ILS", "INR", "JPY", "MXN", "NOK", "NZD", "PLN", "RON", "SEK", "SGD", "TRY", "UAH", "USD", "ZAR"];
 
     private readonly PasswordBox _password = new(), _again = new();
     private readonly CheckBox _remember = new() { Content = L.T("Remember on this PC"), ToolTip = SavedPassword.HelloOn ? L.T("Protected by Windows Hello") : L.T("Protected by your Windows login"), IsChecked = true };

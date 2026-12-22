@@ -305,13 +305,15 @@ public sealed partial class AssistantTools(Ledger ledger, IReadOnlyList<(BankDat
 
     private JsonObject Balances()
     {
-        var all = ledger.Balances(today).Where(b => b.Value != 0).OrderByDescending(b => b.Value).ToList();
+        var all = ledger.Worth(DateOnly.MaxValue).Where(b => b.Value != 0).OrderByDescending(b => b.Value).ToList();
         decimal total = all.Sum(b => b.Value);
+        var moved = ledger.Balances(DateOnly.MaxValue);
+        string? InAccount(string name) => ledger.Rates.Of(name) is { Length: > 0 } code ? Money.In(moved[name], code) : null;
         var result = new JsonObject
         {
-            ["accounts"] = new JsonArray(all.Select(b => (JsonNode)new JsonObject { ["name"] = b.Key, ["balance"] = b.Value }).ToArray()), ["total_of_accounts"] = total,
+            ["accounts"] = new JsonArray(all.Select(b => (JsonNode)new JsonObject { ["name"] = b.Key, ["balance"] = b.Value, ["in_account"] = InAccount(b.Key) }).ToArray()), ["total_of_accounts"] = total,
         };
-        var rows = all.Select(b => new EvidenceRow(b.Key, Money.Full(b.Value))).ToList();
+        var rows = all.Select(b => new EvidenceRow(b.Key, InAccount(b.Key) is { } own ? $"{own}   ({Money.Full(b.Value)})" : Money.Full(b.Value))).ToList();
         if (portfolio?.Wealth(ledger) is { } wealth)
         {
             result["total_wealth_with_securities"] = Round(wealth.Total);

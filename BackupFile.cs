@@ -20,18 +20,23 @@ public sealed record NewEntry(DateOnly Date, decimal Amount, string Category, st
     public long N { get; init; }
     public string Time { get; init; } = "";
     public bool Opening { get; init; }
+    // Amount is the value in the main currency; these are set for an account in another one
+    public decimal? FromAmount { get; init; }
+    public decimal? ToAmount { get; init; }
 
     public static NewEntry Of(Transaction t) => new(t.Date, t.Amount, t.Category, t.Subcategory, t.From, t.To, t.Note)
-        { Uid = t.Uid, N = t.Id, Time = t.TimeText, Opening = t.Kind == Kind.Opening };
+        { Uid = t.Uid, N = t.Id, Time = t.TimeText, Opening = t.Kind == Kind.Opening, FromAmount = t.FromAmount, ToAmount = t.ToAmount };
 }
 
-/// <summary>Without Before it adds an entry, without After it deletes one. With Category or Record it changes only that.</summary>
+/// <summary>Without Before it adds an entry, without After it deletes one. With Category, Record, Rate or Account it changes only that.</summary>
 public sealed record Edit(NewEntry? Before, NewEntry? After)
 {
     public CategoryChange? Category { get; init; }
     public static Edit Of(CategoryChange change) => new(null, null) { Category = change };
     public RecordChange? Record { get; init; }
     public static Edit Of(RecordChange change) => new(null, null) { Record = change };
+    public RateChange? Rate { get; init; }
+    public AccountChange? Account { get; init; }
 }
 
 /// <summary>Reads the encrypted files made by MoneyApp and saves changes to them. The format is described in MoneyApp\FORMAT.md.</summary>
@@ -158,7 +163,7 @@ public static class BackupFile
         {
             if (root["investments"] is not JsonObject investments) root["investments"] = investments = [];
             if (root["categories"] is not JsonObject) root["categories"] = new JsonObject();
-            root["schema"] = 3;
+            root["schema"] = Math.Max(3, (int)root["schema"]!);
             var old = investments[record.Id] as JsonObject;
             if (!BrokerRecords.Same(old == null || BrokerRecords.IsDeleted(old) ? null : old, record.Before))
                 throw new InvalidDataException("The broker data was changed on another device in the meantime. Press F5 and try again.");
@@ -167,10 +172,35 @@ public static class BackupFile
             investments[record.Id] = fresh;
             return Edit.Of(new RecordChange(record.Id, record.After, record.Before));
         }
+        if (edit.Rate != null || edit.Account != null)
+        {
+            foreach (string part in new[] { "categories", "investments", "accounts", "currencies" }) if (root[part] is not JsonObject) root[part] = new JsonObject();
+            root["schema"] = 4;
+            string name = edit.Rate?.Code ?? edit.Account!.Account;
+            var all = root[edit.Rate != null ? "currencies" : "accounts"]!.AsObject();
+            var item = all[name] as JsonObject;
+            string time = Stamp((string?)item?["modified"] ?? "");
+            if (edit.Account is { } account)
+            {
+                if (((string?)item?["currency"] ?? "") != account.Before) throw new InvalidDataException("The account was changed on another device in the meantime. Press F5 and try again.");
+                all[name] = new JsonObject { ["currency"] = account.After, ["modified"] = time };
+                return new(null, null) { Account = account with { Before = account.After, After = account.Before } };
+            }
+            var rate = edit.Rate!;
+            string day = rate.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            if (item == null) all[name] = item = new JsonObject { ["name"] = rate.Name, ["decimals"] = CurrencyBook.Empty.Decimals(name), ["rates"] = new JsonObject() };
+            var rates = item["rates"]!.AsObject();
+            if (rates[day] is { } now ? RateText.ForFile(decimal.Parse((string)now!, CultureInfo.InvariantCulture)) != (rate.Before is { } b ? RateText.ForFile(b) : "") : rate.Before != null)
+                throw new InvalidDataException("The rate was changed on another device in the meantime. Press F5 and try again.");
+            if (rate.After is { } next) rates[day] = RateText.ForFile(next); else rates.Remove(day);
+            item["modified"] = time;
+            return new(null, null) { Rate = rate with { Before = rate.After, After = rate.Before } };
+        }
+        var book = BookOf(root);
         var (entries, deleted) = (root["entries"]!.AsArray(), root["deleted"]!.AsObject());
         string uid = edit.Before?.Uid ?? (edit.After!.Uid.Length > 0 ? edit.After.Uid : Guid.NewGuid().ToString());
         var current = entries.FirstOrDefault(e => (string?)e!["id"] == uid) as JsonObject;
-        if ((edit.Before == null) != (current == null) || (current != null && Describe(current) != edit.Before))
+        if ((edit.Before == null) != (current == null) || (current != null && Describe(current, book) != edit.Before))
             throw new InvalidDataException("The entry was changed on another device in the meantime. Press F5 and try again.");
         string stamp = Stamp((string?)current?["modified"] ?? (string?)deleted[uid] ?? "");
         if (edit.After is not { } after)
@@ -181,7 +211,14 @@ public static class BackupFile
         }
 
         long cents = (long)(after.Amount * 100);
-        if (cents < 0 || cents != after.Amount * 100 || (cents == 0 && !after.Opening) || (after.From.Length == 0 && after.To.Length == 0) || after.From == after.To)
+        long? Units(string account, decimal? amount)
+        {
+            if (amount is not { } a) return null;
+            decimal units = book.Of(account) is { Length: > 0 } code ? a * (decimal)Math.Pow(10, book.Decimals(code)) : -1;
+            return units is >= 0 and <= CurrencyBook.MaxUnits && units == Math.Truncate(units) ? (long)units : throw new InvalidDataException("An entry is incomplete.");
+        }
+        long? fromUnits = Units(after.From, after.FromAmount), toUnits = Units(after.To, after.ToAmount);
+        if (cents < 0 || cents > CurrencyBook.MaxUnits || cents != after.Amount * 100 || (cents == 0 && !after.Opening && fromUnits is null or 0 && toUnits is null or 0) || (after.From.Length == 0 && after.To.Length == 0) || after.From == after.To)
             throw new InvalidDataException("An entry is incomplete.");
         if (current == null) entries.Add(current = new JsonObject { ["id"] = uid, ["n"] = after.N > 0 ? after.N : entries.Select(e => (long)e!["n"]!).DefaultIfEmpty().Max() + 1 });
         deleted.Remove(uid);
@@ -189,17 +226,26 @@ public static class BackupFile
         current["cents"] = cents;
         foreach (var (name, value) in new[] { ("time", after.Time), ("category", after.Category), ("subcategory", after.Subcategory),
             ("from", after.From), ("to", after.To), ("note", after.Note), ("modified", stamp) }) current[name] = value;
+        foreach (var (name, units) in new[] { ("fromUnits", fromUnits), ("toUnits", toUnits) }) if (units is { } u) current[name] = u; else current.Remove(name);
         if (after.Opening) current["opening"] = true;
-        return new(Describe(current), edit.Before);
+        return new(Describe(current, book), edit.Before);
     }
 
-    private static NewEntry Describe(JsonObject e)
+    private static CurrencyBook BookOf(JsonNode root) => (int)root["schema"]! >= 4 ? CurrencyBook.Read(root["accounts"], root["currencies"]) : CurrencyBook.Empty;
+
+    private static NewEntry Describe(JsonObject e, CurrencyBook book)
     {
         string Get(string name) => (string)e[name]!;
         bool opening = (bool?)e["opening"] ?? false;
+        // converted like in Read, so that both agree
+        decimal? Moved(string side) => (e[side + "Units"] is { } units ? FromUnits((long)units, book.Of(Get(side)), book) : null)
+            ?? book.Convert(Get(side), (long)e["cents"]! / 100m, opening ? DateOnly.MaxValue : DateOnly.ParseExact(Get("date"), "yyyy-MM-dd", CultureInfo.InvariantCulture));
         return new(opening ? DateOnly.MinValue : DateOnly.ParseExact(Get("date"), "yyyy-MM-dd", CultureInfo.InvariantCulture), (long)e["cents"]! / 100m,
-            Get("category"), Get("subcategory"), Get("from"), Get("to"), Get("note")) { Uid = Get("id"), N = (long)e["n"]!, Time = Get("time"), Opening = opening };
+            Get("category"), Get("subcategory"), Get("from"), Get("to"), Get("note")) { Uid = Get("id"), N = (long)e["n"]!, Time = Get("time"), Opening = opening, FromAmount = Moved("from"), ToAmount = Moved("to") };
     }
+
+    /// <summary>Units of an account that is in the main currency by now are of no use.</summary>
+    private static decimal? FromUnits(long units, string code, CurrencyBook book) => code.Length == 0 ? null : units / (decimal)Math.Pow(10, book.Decimals(code));
 
     /// <summary>The current time, but always later than the change it replaces, even if this PC's clock is behind.</summary>
     private static string Stamp(string previous)
@@ -294,28 +340,33 @@ public static class BackupFile
         using var json = JsonDocument.Parse(plain);
         var root = json.RootElement;
         int schema = root.GetProperty("schema").GetInt32();
-        if (schema is < 1 or > 3) throw new InvalidDataException("This backup was made by a newer version of MoneyApp.");
+        if (schema is < 1 or > 4) throw new InvalidDataException("This backup was made by a newer version of MoneyApp.");
         string currency = root.GetProperty("currency").GetString()!;
         var infos = schema == 1 ? [] : root.GetProperty("categories").EnumerateObject().ToDictionary(c => c.Name, c => CategoryInfo.Read(JsonNode.Parse(c.Value.GetRawText())));
         var book = new CategoryBook(infos, root.GetProperty("entries").EnumerateArray().Select(e =>
             (e.GetProperty("category").GetString()!, e.GetProperty("subcategory").GetString()!, e.GetProperty("from").GetString()!, e.GetProperty("to").GetString()!)), language);
+        var rates = schema < 4 ? CurrencyBook.Empty : CurrencyBook.Read(JsonNode.Parse(root.GetProperty("accounts").GetRawText()), JsonNode.Parse(root.GetProperty("currencies").GetRawText()));
         var all = new List<Transaction>();
         foreach (var e in root.GetProperty("entries").EnumerateArray())
         {
             string Get(string name) => e.GetProperty(name).GetString() ?? throw new FormatException();
             bool opening = e.TryGetProperty("opening", out var o) && o.GetBoolean();
             string from = Get("from"), to = Get("to"), category = Get("category"), sub = Get("subcategory"), time = Get("time");
+            var date = opening ? DateOnly.MinValue : DateOnly.ParseExact(Get("date"), "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            decimal value = e.GetProperty("cents").GetInt64() / 100m;
+            // the units are missing only if two devices gave accounts with the same name different currencies
+            decimal? Moved(string side, string account) => (e.TryGetProperty(side, out var units) ? FromUnits(units.GetInt64(), rates.Of(account), rates) : null) ?? rates.Convert(account, value, opening ? DateOnly.MaxValue : date);
             all.Add(new(e.GetProperty("n").GetInt64(), opening ? Kind.Opening : book.KindOf(category, from, to), currency,
-                e.GetProperty("cents").GetInt64() / 100m, book.Show(category), book.Show(category, sub),
-                opening ? DateOnly.MinValue : DateOnly.ParseExact(Get("date"), "yyyy-MM-dd", CultureInfo.InvariantCulture),
-                time.Length == 0 ? null : TimeOnly.ParseExact(time, "HH:mm", CultureInfo.InvariantCulture), from, to, Get("note"), "", "") { Uid = Get("id"), Key = $"{category}|{sub}" });
+                value, book.Show(category), book.Show(category, sub), date,
+                time.Length == 0 ? null : TimeOnly.ParseExact(time, "HH:mm", CultureInfo.InvariantCulture), from, to, Get("note"), "", "") { Uid = Get("id"), Key = $"{category}|{sub}",
+                FromAmount = Moved("fromUnits", from), ToAmount = Moved("toUnits", to), FromCode = rates.Of(from), ToCode = rates.Of(to) });
         }
         var records = new Dictionary<string, JsonObject>();
         if (schema >= 3)
             foreach (var (id, node) in JsonNode.Parse(root.GetProperty("investments").GetRawText())!.AsObject())
                 if (node is not JsonObject o) throw new FormatException();
                 else if (!BrokerRecords.IsDeleted(o)) records[id] = o;
-        var ledger = Ledger.Create(all, 0, book, records);
+        var ledger = Ledger.Create(all, 0, book, records, rates);
         BrokerRecords.Read(ledger.Records); // reports damaged ones
         BrokerRecords.ReadPrices(ledger.Prices);
         return ledger;

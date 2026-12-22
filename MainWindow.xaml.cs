@@ -13,7 +13,13 @@ namespace MoneyAppDesktop;
 
 public sealed record Tile(string Label, string Value, string Note, Brush NoteBrush, string? Tip = null);
 public sealed record BarItem(string Name, string Value, string Tip, GridLength Fill, GridLength Rest);
-public sealed record AccountRow(string Name, decimal Balance, decimal Change);
+public sealed record AccountRow(string Name, decimal Balance, decimal Change)
+{
+    public string Code { get; init; } = "";
+    public decimal Worth { get; init; } // in the main currency
+    public string BalanceText => Code.Length == 0 ? Balance.ToString("N2") : Money.In(Balance, Code);
+    public string ChangeText => Code.Length == 0 ? Change.ToString("N2") : Money.In(Change, Code);
+}
 public sealed record GroupRow(string Name, decimal Amount, decimal Share, int Count, decimal? Earlier);
 public sealed record YearRow(string Name, decimal[] Values, decimal Total);
 
@@ -314,7 +320,7 @@ public partial class MainWindow : Window
                 change == 0 ? quiet : Theme.Get(change > 0 == upIsGood ? "Good" : "Bad"));
         }
 
-        decimal worth = ledger.Balances(period.To).Values.Sum(), saved = income - expense;
+        decimal worth = ledger.Worth(period.To).Values.Sum(), saved = income - expense;
         int days = period.To.DayNumber - period.From.DayNumber + 1;
         Tiles.ItemsSource = new[]
         {
@@ -330,10 +336,13 @@ public partial class MainWindow : Window
 
     private void BuildAccounts(Ledger ledger, Period period)
     {
-        var before = ledger.Balances(period.From.AddDays(-1));
+        var (before, worth) = (ledger.Balances(period.From.AddDays(-1)), ledger.Worth(period.To));
+        bool others = ledger.OtherCurrencies.Count > 0;
+        (WorthColumn.Visibility, RatesButton.Visibility, MovedColumn.Visibility) = others ? (Visibility.Visible, Visibility.Visible, Visibility.Visible) : (Visibility.Collapsed, Visibility.Collapsed, Visibility.Collapsed);
+        WorthColumn.Header = L.F("In {0}", Money.Code);
         AccountsTitle.Text = L.F("Accounts on {0:d}", period.To);
         Accounts.ItemsSource = ledger.Balances(period.To)
-            .Select(a => new AccountRow(a.Key, a.Value, a.Value - before[a.Key])).OrderByDescending(a => a.Balance).ToList();
+            .Select(a => new AccountRow(a.Key, a.Value, a.Value - before[a.Key]) { Code = ledger.Rates.Of(a.Key), Worth = worth[a.Key] }).OrderByDescending(a => a.Worth).ToList();
     }
 
     private static List<GroupRow> Groups(IEnumerable<Transaction> items, Func<Transaction, string> key, ILookup<string, Transaction>? earlier)
@@ -536,10 +545,15 @@ public partial class MainWindow : Window
     {
         string sep = CultureInfo.CurrentCulture.TextInfo.ListSeparator;
         string Line(params string[] f) => string.Join(sep, f.Select(x => "\"" + x.Replace("\"", "\"\"") + "\"")) + "\r\n";
-        var sb = new StringBuilder(Line("Date", "Time", "Type", "Category", "Subcategory", "Amount", "Currency", "From account", "To account", "Note", "Project", "Payee"));
-        foreach (var t in items)
-            sb.Append(Line(t.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), t.TimeText, t.Kind.ToString(), t.Category, t.Subcategory,
-                t.Signed.ToString(CultureInfo.CurrentCulture), t.Currency, t.From, t.To, t.Note, t.Project, t.Payee));
+        var list = items.ToList();
+        bool others = list.Any(t => t.FromCode.Length + t.ToCode.Length > 0); // then what moved on the accounts is added
+        string[] head = ["Date", "Time", "Type", "Category", "Subcategory", "Amount", "Currency", "From account", "To account", "Note", "Project", "Payee"];
+        var sb = new StringBuilder(Line(others ? [.. head, "From amount", "From currency", "To amount", "To currency"] : head));
+        string[] Moved(string account, decimal? amount, string code, Transaction t) => account.Length == 0 ? ["", ""] : [(amount ?? t.Amount).ToString(CultureInfo.CurrentCulture), code.Length > 0 ? code : t.Currency];
+        foreach (var t in list)
+            sb.Append(Line([t.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), t.TimeText, t.Kind.ToString(), t.Category, t.Subcategory,
+                t.Signed.ToString(CultureInfo.CurrentCulture), t.Currency, t.From, t.To, t.Note, t.Project, t.Payee,
+                .. others ? [.. Moved(t.From, t.FromAmount, t.FromCode, t), .. Moved(t.To, t.ToAmount, t.ToCode, t)] : Array.Empty<string>()]));
         return sb.ToString();
     }
 

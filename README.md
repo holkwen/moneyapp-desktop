@@ -7,6 +7,7 @@ A Windows app for your household finances: reports, editing, and comparison with
 - **No account, no server, no tracking.** Your data is in one file, encrypted with your password (AES-256-GCM, PBKDF2). Keep it in a folder that Google Drive or another service syncs, and phone and PC use the same data.
 - **Finds mistakes.** The bank check compares your entries with exports from your bank: missing, entered twice, wrong amount, wrong account.
 - **Investments.** Holdings, dividends, gains from your brokers' exports, and optional live price updates from your own API keys.
+- **Several currencies.** Accounts in other currencies, cryptocurrencies or anything else you count, with transfers between them. Exchange rates are only what you type in.
 - **18 languages.** Automatically matches Windows (English, German, French, Spanish, Italian, Portuguese, Dutch, Polish, Ukrainian, Czech, Swedish, Danish, Norwegian, Finnish, Romanian, Hungarian, Greek, Turkish) and can be switched anytime from the toolbar.
 - **Windows Hello**, if you like, before your data is opened.
 - **Questions in plain language**, if you like, answered by a language model on your own PC ([LM Studio](https://lmstudio.ai)). Nothing is sent anywhere else.

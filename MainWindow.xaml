@@ -194,14 +194,16 @@
             <DockPanel>
               <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                 <Button DockPanel.Dock="Right" Content="{local:T 'Add…'}" Click="OnAddAccount" Padding="8,2" ToolTip="{local:T 'Add an account'}"/>
+                <Button x:Name="RatesButton" DockPanel.Dock="Right" Content="{local:T 'Rates…'}" Click="OnRates" Padding="8,2" Margin="0,0,6,0" Visibility="Collapsed" ToolTip="{local:T 'Exchange rates'}"/>
                 <Button DockPanel.Dock="Right" Content="{local:T 'Correct balance…'}" Click="OnCorrectBalance" Padding="8,2" Margin="0,0,6,0" ToolTip="{local:T 'Set the selected account to its real balance'}"/>
-                <TextBlock x:Name="AccountsTitle" Style="{StaticResource Heading}" VerticalAlignment="Center"/>
+                <TextBlock x:Name="AccountsTitle" TextTrimming="CharacterEllipsis" Style="{StaticResource Heading}" VerticalAlignment="Center"/>
               </DockPanel>
               <DataGrid x:Name="Accounts" Style="{StaticResource Table}" RowHeight="23" MouseDoubleClick="OnAccountDoubleClick">
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="{local:T 'Account'}" Binding="{Binding Name}" Width="*" ElementStyle="{StaticResource Cell}"/>
-                  <DataGridTextColumn Header="{local:T 'Balance'}" Binding="{Binding Balance, StringFormat=N2}" Width="110" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
-                  <DataGridTextColumn Header="{local:T 'Change'}" Binding="{Binding Change, StringFormat=N2}" Width="110" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
+                  <DataGridTextColumn Header="{local:T 'Balance'}" Binding="{Binding BalanceText}" SortMemberPath="Worth" Width="105" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
+                  <DataGridTextColumn Header="{local:T 'Change'}" Binding="{Binding ChangeText}" SortMemberPath="Change" Width="95" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
+                  <DataGridTextColumn x:Name="WorthColumn" Visibility="Collapsed" Binding="{Binding Worth, StringFormat=N2}" Width="85" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
                 </DataGrid.Columns>
               </DataGrid>
             </DockPanel>
@@ -237,6 +239,7 @@
                 <DataGridTextColumn Header="{local:T 'Category'}" Binding="{Binding Category}" Width="*" ElementStyle="{StaticResource Cell}"/>
                 <DataGridTextColumn Header="{local:T 'Subcategory'}" Binding="{Binding Subcategory}" Width="*" ElementStyle="{StaticResource Cell}"/>
                 <DataGridTextColumn Header="{local:T 'Amount'}" Binding="{Binding Signed, StringFormat=N2}" Width="110" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
+                <DataGridTextColumn x:Name="MovedColumn" Visibility="Collapsed" Header="{local:T 'On the account'}" Binding="{Binding InAccounts}" SortMemberPath="Signed" Width="190" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
                 <DataGridTextColumn Header="{local:T 'Account'}" Binding="{Binding Account}" Width="*" ElementStyle="{StaticResource Cell}"/>
                 <DataGridTextColumn Header="{local:T 'Note'}" Binding="{Binding Note}" Width="*" ElementStyle="{StaticResource Cell}"/>
               </DataGrid.Columns>

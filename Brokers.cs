@@ -255,16 +255,16 @@ public sealed class Portfolio
     public (decimal Total, decimal Other, IReadOnlyList<BrokerSummary> Brokers) Wealth(Ledger ledger)
     {
         var brokers = Brokers.Select(b => Summary(b, ledger)).ToList();
-        decimal other = ledger.Balances(DateOnly.MaxValue).Where(a => brokers.All(b => b.Account != a.Key)).Sum(a => a.Value);
+        decimal other = ledger.Worth(DateOnly.MaxValue).Where(a => brokers.All(b => b.Account != a.Key)).Sum(a => a.Value);
         return (other + brokers.Sum(b => b.Total), other, brokers);
     }
 
     public BrokerSummary Summary(string broker, Ledger? ledger)
     {
         var own = Moves.Where(m => m.Broker == broker).ToList();
-        var balances = ledger?.Balances(DateOnly.MaxValue) ?? [];
+        var balances = ledger?.Worth(DateOnly.MaxValue) ?? [];
         string? account = AccountFor(broker, balances.Keys);
-        decimal later = account == null ? 0 : ledger!.Entries.Where(t => t.Date > Until[broker]).Sum(t => BankCheck.AmountIn(t, account));
+        decimal later = account == null ? 0 : ledger!.Entries.Where(t => t.Date > Until[broker]).Sum(t => (t.To == account ? t.Amount : 0) - (t.From == account ? t.Amount : 0));
         decimal cash = own.Sum(m => m.Cash), elsewhere = -own.Where(m => m.Type == MoveType.Internal).Sum(m => m.Cash);
         // a typed purchase can cost more than the cash there: the money must have come from the savings
         if (cash < 0 && elsewhere > 0) (cash, elsewhere) = (0, elsewhere + cash);

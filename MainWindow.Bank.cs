@@ -266,7 +266,7 @@ public partial class MainWindow
             : Findings.Items.Cast<Finding>().Where(f => f.Issue == Issue.Missing && (selected.Count < 2 || selected.Contains(f))).ToList();
         if (missing.Count == 0) { MessageBox.Show(this, L.T("The rows shown contain no missing entries."), Title); return; }
         var window = new AddMissingWindow(this, MissingRows(_ledger!, result, missing), result.Account, _ask.On ? SuggestCategories : null);
-        if (window.ShowDialog() == true) Apply(window.Chosen.Select(r => new Edit(null, r.ToEntry(result.Account))).ToList(), L.F("{0} added", window.Chosen.Count));
+        if (window.ShowDialog() == true) Apply(window.Chosen.Select(r => new Edit(null, r.ToEntry(result.Account, _ledger!.Rates))).ToList(), L.F("{0} added", window.Chosen.Count));
     }
 
     private async Task<(Assistant, string Model)> FindModel()
@@ -315,31 +315,33 @@ public partial class MainWindow
         {
             var row = MissingRows(_ledger!, result, [f])[0];
             bool outgoing = row.Amount < 0;
-            var start = row.Choice != null ? row.ToEntry(result.Account)
-                : new NewEntry(DateOnly.FromDateTime(f.When), Math.Abs(row.Amount), "", "", outgoing ? result.Account : "", outgoing ? "" : result.Account, "");
+            var start = row.Choice != null ? row.ToEntry(result.Account, _ledger!.Rates)
+                : _ledger!.Rates.Fill(new NewEntry(DateOnly.FromDateTime(f.When), Math.Abs(row.Amount), "", "", outgoing ? result.Account : "", outgoing ? "" : result.Account, ""), result.Account, Math.Abs(row.Amount));
             var window = new EntryWindow(this, _ledger!, start, isNew: true, $"{bank}{f.Hint}".Trim());
-            if (window.ShowDialog() == true) Apply([new(null, window.Result)], L.T("Entry added"));
+            if (window.ShowDialog() == true) Apply([.. window.Rates, new(null, window.Result)], L.T("Entry added"));
         }
         else if (f.Entries.Count == 0) MessageBox.Show(this, $"{bank}\n{f.Hint}.", Title);
         else if (f.Entries.Count > 1) MessageBox.Show(this, L.T("This booking consists of several entries. Use Show month to see and edit them."), Title);
-        else if (f.Entries[0] is var t) EditEntry(t, Proposal(f, result.Account, _ledger!), $"{bank}{L.T("App")}: {t.Date:d}   {t.Signed:N2}   {BankCheck.Describe(t)}, {t.Account}\n{f.Hint}");
+        else if (f.Entries[0] is var t) EditEntry(t, Proposal(f, result.Account, _ledger!), $"{bank}{L.T("App")}: {t.Date:d}   {(t.InAccounts is { Length: > 0 } moved ? moved : t.Signed.ToString("N2"))}   {BankCheck.Describe(t)}, {t.Account}\n{f.Hint}");
     }
 
     /// <summary>The entry as the bank has it. The user still decides whether to save it.</summary>
     public static NewEntry Proposal(Finding f, string account, Ledger ledger)
     {
         var entry = NewEntry.Of(f.Entries[0]);
+        // on accounts in other currencies the amounts have to follow
+        NewEntry Moved(NewEntry e) => new[] { entry.From, entry.To, e.From, e.To }.All(a => ledger.Rates.Of(a).Length == 0) ? e : ledger.Rates.Fill(e, account, Math.Abs(f.BankAmount!.Value));
         if (f.Issue == Issue.Account && f.Other != null)
         {
             var transfer = EntryChoice.For(ledger, account, true).First(c => c.OtherAccount.Length > 0);
             if (entry.From.Length == 0 || entry.To.Length == 0) entry = entry with { Category = transfer.Category, Subcategory = transfer.Subcategory };
-            return f.BankAmount < 0 ? entry with { From = account, To = f.Other } : entry with { From = f.Other, To = account };
+            return Moved(f.BankAmount < 0 ? entry with { From = account, To = f.Other } : entry with { From = f.Other, To = account });
         }
         if (f.Issue == Issue.Account && f.Bookings.Count > 1) return entry; // has to be split by hand
         return f.Issue switch
         {
-            Issue.Account => entry with { From = entry.From.Length > 0 ? account : "", To = entry.To.Length > 0 ? account : "" },
-            Issue.Amount or Issue.Fee => entry with { Amount = Math.Abs(f.BankAmount!.Value) },
+            Issue.Account => Moved(entry with { From = entry.From.Length > 0 ? account : "", To = entry.To.Length > 0 ? account : "" }),
+            Issue.Amount or Issue.Fee => ledger.Rates.Correct(entry, account, Math.Abs(f.BankAmount!.Value)),
             Issue.Date => entry with { Date = f.Bookings[0].Bought },
             _ => entry,
         };
