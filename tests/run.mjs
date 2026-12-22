@@ -30,6 +30,7 @@ const report = (name, { code, text }) => {
   const bad = text.split(/\r?\n/).filter(l => /^FAIL|^DIFF|TIMEOUT|Unhandled/.test(l)), ok = code === 0 && !bad.length;
   if (!ok) failed++;
   console.log(`${ok ? "ok  " : "FAIL"} ${name} (${text.split("\n").filter(l => l.startsWith("ok")).length} checks)`, bad.slice(0, 5).map(l => "\n       " + l.slice(0, 250)).join(""));
+  if (!ok && process.env.GITHUB_ACTIONS) for (const l of bad.length ? bad.slice(0, 5) : ["stopped after: " + text.trim().split("\n").at(-1)]) console.log(`::error title=${name}::${l.slice(0, 500).trim()}`); // shown on the page of the run
 };
 
 const groups = JSON.stringify(expected.groups); // an export does not say what categories mean
@@ -38,9 +39,10 @@ await Promise.all(Object.entries(files).map(async ([n, f]) => report("rules-" + 
 report("rules-usd", await run(process.execPath, ["test.mjs", find(dollars, /^AndroMoney.*\.csv$/), shots + "/usd.moneyapp", password, readFileSync(dollars + "/groups.json", "utf8")], { cwd: phone, env: { ...process.env, MONEYAPP_FILE_VERSION: "1" } })); // for the pictures of the guide; an uncompressed file of version 1, as older versions wrote
 report("test-key", await run("C:/Program Files/Git/usr/bin/openssl.exe", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=script.google.com", "-keyout", out + "/k.pem", "-out", out + "/c.pem"], { env: { ...process.env, MSYS_NO_PATHCONV: "1" } })); // for the stand-in of Google's server
 cpSync(phone, out + "/appcopy", { recursive: true, filter: f => !/[\\/]\.git([\\/]|$)/.test(f) });
-// The phone app in a real browser, next to the tests of the desktop app. rec-ui comes later, as it needs a file those make.
-const queue = ["sync-ui", "start-ui", "ui", "cat-ui", "income-ui", "upd-ui", "tabs-ui", "i18n-ui"]; // two browsers at a time, more make the waiting times unreliable
-const phoneTest = async n => report(n, await run(process.execPath, [`${here}/phone/${n}.mjs`, csv, out]));
+// The phone app in a real browser, next to the tests of the desktop app. Those at the end wait for a file that one of these makes.
+const needs = { "cat-ui": "catt", "income-ui": "rect" }, made = { catt: Promise.withResolvers(), rect: Promise.withResolvers() };
+const queue = ["sync-ui", "start-ui", "ui", "upd-ui", "tabs-ui", "i18n-ui", "cat-ui", "income-ui"]; // two browsers at a time, more make the waiting times unreliable
+const phoneTest = async n => { await made[needs[n]]?.promise; report(n, await run(process.execPath, [`${here}/phone/${n}.mjs`, csv, out])); };
 const worker = async () => { for (let n; (n = queue.shift());) await phoneTest(n); };
 const browsers = Promise.all([worker(), worker()]);
 const build = await run(dotnet, ["msbuild", "all.proj", "-restore", "-m", "-v:q", "-nologo"], { cwd: here + "/desktop", env: { ...process.env, DOTNET_NOLOGO: "1" } });
@@ -48,12 +50,13 @@ if (build.code) { report("build", build); console.log(build.text.split("\n").fil
 const desktop = (n, ...args) => { const settings = join(out, "settings-" + n); cpSync(here + "/rules/banks", settings + "/bank-rules", { recursive: true }); cpSync(here + "/rules/brokers", settings + "/broker-rules", { recursive: true }); return run(`${here}/desktop/${n}/bin/Release/net10.0-windows/${n}.exe`, args, { env: { ...process.env, MONEYAPP_DESKTOP_SETTINGS: settings, MONEYAPP_DESKTOP_LANGUAGE: "en" } }); };
 const old = [data + "/old-export.txt", data + "/encrypted.db.txt"];
 const jobs = {
+  catt: [files.c + ".moneyapp", shots], rect: [files.r + ".moneyapp", shots, ...brokers, csv], // first, as the phone's tests wait for them
   harness: [csv, ...old, shots, files.money + ".moneyapp", password, data + "/expected.json"], newt: [shots], guidet: [shots + "/usd.moneyapp", password, shots, dollars + "/Musterbank_2025.csv", dollars + "/Musterbank_2026.csv"], loct: [],
-  bankt: [csv, shots, ...banks], editt: [files.e + ".moneyapp", shots, ...banks], invt: [csv, shots, ...brokers, ...banks], catt: [files.c + ".moneyapp", shots],
-  hellot: [files.h + ".moneyapp", shots], pricet: ["fake", shots, csv, ...brokers], askt: [shots, csv, blue], visat: [csv, shots, files.v + ".moneyapp", blue, red, String(expected.cardEnd), ...banks], tradet: [shots, csv, ...brokers], rulet: [csv, shots, banks[0]], rect: [files.r + ".moneyapp", shots, ...brokers, csv],
+  bankt: [csv, shots, ...banks], editt: [files.e + ".moneyapp", shots, ...banks], invt: [csv, shots, ...brokers, ...banks],
+  hellot: [files.h + ".moneyapp", shots], pricet: ["fake", shots, csv, ...brokers], askt: [shots, csv, blue], visat: [csv, shots, files.v + ".moneyapp", blue, red, String(expected.cardEnd), ...banks], tradet: [shots, csv, ...brokers], rulet: [csv, shots, banks[0]],
 };
 // All at once on a big PC. On a small one the programs would starve each other until their dialogs look stuck.
-const left = Object.entries(jobs), window = async () => { for (let job; (job = left.shift());) report(job[0], await desktop(job[0], ...job[1])); };
+const left = Object.entries(jobs), window = async () => { for (let job; (job = left.shift());) { report(job[0], await desktop(job[0], ...job[1])); made[job[0]]?.resolve(); } };
 await Promise.all(Array.from({ length: Math.max(2, availableParallelism() - 2) }, window));
 
 // the phone app in a real browser, partly with files the desktop app has just saved

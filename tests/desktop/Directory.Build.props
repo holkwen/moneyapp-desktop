@@ -1,0 +1,3 @@
+<Project>
+  <ItemGroup><Compile Include="$(MSBuildThisFileDirectory)MessageBoxes.cs"/></ItemGroup>
+</Project>
