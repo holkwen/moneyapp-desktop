@@ -241,12 +241,13 @@ public partial class MainWindow
         PricesButton.IsEnabled = false;
         try
         {
-            var found = await PriceService.Fetch(wanted.Keys.ToList(), i => PricesButton.Content = L.F("Price {0} of {1}…", i, wanted.Count));
+            var refused = new HashSet<string>();
+            var found = await PriceService.Fetch(wanted.Keys.ToList(), i => PricesButton.Content = L.F("Price {0} of {1}…", i, wanted.Count), r => refused.Add(r));
             foreach (var (isin, price) in found) _prices[isin] = price;
             if (found.Count > 0) PriceService.Save(PriceFile, _prices);
             if (!StorePrices()) ShowInvestments();
             var missing = wanted.Where(w => !found.ContainsKey(w.Key)).Select(w => w.Value).ToList();
-            return missing.Count == 0 ? null : L.F("No new price was found for: {0}.\n\nThe last known price is used, or what you paid if there is none.", string.Join(", ", missing));
+            return missing.Count == 0 ? null : L.F("No new price was found for: {0}.\n\nThe last known price is used, or what you paid if there is none.", string.Join(", ", missing)) + string.Concat(refused.Select(r => $"\n\n{r}"));
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException)
         {

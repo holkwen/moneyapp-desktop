@@ -38,7 +38,7 @@ report("rules-usd", await run(process.execPath, ["test.mjs", find(dollars, /^And
 report("test-key", await run("C:/Program Files/Git/usr/bin/openssl.exe", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=script.google.com", "-keyout", out + "/k.pem", "-out", out + "/c.pem"], { env: { ...process.env, MSYS_NO_PATHCONV: "1" } })); // for the stand-in of Google's server
 cpSync(phone, out + "/appcopy", { recursive: true, filter: f => !/[\\/]\.git([\\/]|$)/.test(f) });
 // The phone app in a real browser, next to the tests of the desktop app. rec-ui comes later, as it needs a file those make.
-const queue = ["sync-ui", "start-ui", "ui", "cat-ui", "income-ui", "upd-ui", "i18n-ui"]; // two browsers at a time, more make the waiting times unreliable
+const queue = ["sync-ui", "start-ui", "ui", "cat-ui", "income-ui", "upd-ui", "tabs-ui", "i18n-ui"]; // two browsers at a time, more make the waiting times unreliable
 const phoneTest = async n => report(n, await run(process.execPath, [`${here}/phone/${n}.mjs`, csv, out]));
 const worker = async () => { for (let n; (n = queue.shift());) await phoneTest(n); };
 const browsers = Promise.all([worker(), worker()]);

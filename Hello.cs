@@ -171,7 +171,8 @@ public static class SavedPassword
         catch (Exception ex) when (IsExpected(ex)) { /* it will be asked for again */ }
     }
 
-    private static void Save(string path, byte[] data)
+    /// <summary>Encrypted by Windows for the current user.</summary>
+    internal static void Save(string path, byte[] data)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path + ".new", ProtectedData.Protect(data, null, DataProtectionScope.CurrentUser));

@@ -7,7 +7,9 @@ class P { static int fails; static void Check(string n, bool ok, object? i = nul
     foreach (var (j, n) in new[] { ("""{"close":"NA"}""", "no price"), ("""{"close":0}""", "zero"), ("<html>", "web page"), ("{}", "empty"), ("[]", "list") }) Check("refuses " + n, PriceService.ReadEodhdQuote(j, "EUR") == null);
     string sources = Path.Combine(Environment.GetEnvironmentVariable("MONEYAPP_DESKTOP_SETTINGS")!, "price-source.txt");
     File.WriteAllLines(sources, ["http://not-encrypted.example/{isin}", "https://legacy-custom.example/x?isin={isin}", "unknown:abc", "eodhd:", "", "eodhd:demo-key"]);
+    string kept0 = Path.ChangeExtension(sources, ".bin");
     Check("only valid BYOK sources", PriceService.Sources.Count == 1 && PriceService.Host == "eodhd.com" && PriceService.ActiveName == "EODHD", string.Join(" ", PriceService.Sources));
+    Check("keys taken over and encrypted", !File.Exists(sources) && File.Exists(kept0) && !System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(kept0)).Contains("demo-key")); sources = kept0;
     string shots = a[1]; string[] br = [a[3], a[4]]; var p = Portfolio.Load(br); var ledger = CsvImporter.Load(a[2]); var open = p.Holdings.Where(h => h.IsOpen).ToList();
     System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(App).TypeHandle); var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; app.DispatcherUnhandledException += (_, e) => { Check("UI " + e.Exception, false); e.Handled = true; };
     SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher)); MainWindow w = null!; void Wait(Task t) { while (!t.IsCompleted) { w.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); Thread.Sleep(5); } }
@@ -101,6 +103,43 @@ class P { static int fails; static void Check(string n, bool ok, object? i = nul
     Check("finnhub + frankfurter converts US stock to EUR", got.TryGetValue("US0378331005", out var fhp) && fhp.Value == 184.00m && fhp.Currency == "EUR" && fhp.Source == "Finnhub", fhp);
     Check("EU ETF skips finnhub and falls back to EODHD", got.TryGetValue("IE00B4L5Y984", out var eup) && eup.Value == 101.20m && eup.Source == "EODHD", eup);
     Check("EODHD daily limit stops extra calls", !got.ContainsKey("IE00B4L5Y985") && PriceService.UsedToday("eodhd") == usedBefore + 2, PriceService.UsedToday("eodhd"));
+    // a refusal or a dead connection of one provider does not stop the others, and loses no price already found
+    Dictionary<string, Price> Mixed(Func<HttpRequestMessage, HttpResponseMessage> finnhub, List<string> refused, params string[] isins)
+    {
+        rf = new RouteFake(r => r.RequestUri!.Host switch
+        {
+            "api.openfigi.com" => R("[" + string.Join(",", isins.Select((_, i) => $"{{\"data\":[{{\"ticker\":\"T{i}\",\"exchCode\":\"US\"}}]}}")) + "]"),
+            "finnhub.io" => finnhub(r), "api.frankfurter.dev" => R("""{"rates":{"EUR":0.5}}"""),
+            _ => r.RequestUri.AbsolutePath.StartsWith("/api/search/") ? R("""[{"Code":"X","Exchange":"XETRA","Currency":"EUR","ISIN":""}]""") : R("""{"close":7,"timestamp":1766088000}"""),
+        });
+        PriceService.Connection = () => rf;
+        var t = PriceService.Fetch(isins, _ => { }, refused.Add); Wait(t); return t.Result;
+    }
+    PriceService.SaveSources(["finnhub:fh-key", "eodhd:demo-key"]);
+    int Asked(string host) => rf.Seen.Count(r => r.RequestUri!.Host == host);
+    var said = new List<string>();
+    got = Mixed(r => r.RequestUri!.Query.Contains("T0") ? R("""{"c":10,"t":1766088000}""") : R("", 429), said, "US0000000001", "US0000000002", "US0000000003");
+    Check("429: earlier price kept, others from the next provider", got.Count == 3 && got["US0000000001"].Value == 5m && got["US0000000003"].Source == "EODHD", string.Join(" ", got));
+    Check("429: not asked again, and reported", Asked("finnhub.io") == 2 && said.Count == 1 && said[0].StartsWith("Finnhub: "), string.Join(" ", said));
+    got = Mixed(r => r.RequestUri!.Query.Contains("T0") ? R("", 403) : R("""{"c":10,"t":1766088000}"""), [], "US0000000011", "US0000000012");
+    Check("403: only that security goes to the next provider", got["US0000000011"].Source == "EODHD" && got["US0000000012"].Source == "Finnhub", string.Join(" ", got));
+    got = Mixed(_ => throw new TaskCanceledException(), [], "US0000000021", "US0000000022");
+    Check("timeout: the next provider is used", got.Count == 2 && Asked("finnhub.io") == 1, got.Count);
+    PriceService.SaveSources(["eodhd:demo-key"]); int calls = PriceService.UsedToday("eodhd"); PriceService.Connection = () => new RouteFake(_ => R("", 429));
+    var refusedAll = PriceService.Fetch(["US0000000031"], _ => { }); try { Wait(refusedAll); _ = refusedAll.Result; Check("nothing at all is an error", false); } catch (AggregateException x2) { Check("nothing at all is an error", x2.InnerException is HttpRequestException, x2); }
+    Check("refused calls count", PriceService.UsedToday("eodhd") == calls + 1, PriceService.UsedToday("eodhd"));
+
+    // the right exchange, and pence
+    PriceService.SaveSources(["twelvedata:td-key"]);
+    Dictionary<string, Price> Twelve(string exchange, string currency, string isin) { rf = new RouteFake(r => r.RequestUri!.Host == "api.openfigi.com" ? R($"[{{\"data\":[{{\"ticker\":\"ABC\",\"exchCode\":\"{exchange}\"}}]}}]") : R($"{{\"currency\":\"{currency}\",\"close\":\"250\",\"timestamp\":1766088000}}")); PriceService.Connection = () => rf; return FetchSync(isin); }
+    got = Twelve("GY", "EUR", "DE0000000041"); Check("Xetra ticker asked at Xetra", got.Count == 1 && rf.Seen[^1].RequestUri!.Query.Contains("mic_code=XETR"), rf.Seen[^1].RequestUri);
+    got = Twelve("QQ", "EUR", "DE0000000042"); Check("unknown exchange is not guessed", got.Count == 0 && rf.Seen.Count == 1, rf.Seen.Count);
+    Money.Use("GBP");
+    foreach (var (code, i) in new[] { ("GBp", 1), ("GBX", 2) }) { got = Twelve("LN", code, $"GB000000005{i}"); Check($"{code} is pence", got.Values.SingleOrDefault() is { Value: 2.5m, Currency: "GBP" }, string.Join(" ", got)); }
+    got = Twelve("LN", "GBP", "GB0000000053"); Check("GBP is pounds", got.Values.SingleOrDefault()?.Value == 250m, string.Join(" ", got));
+    PriceService.SaveSources(["eodhd:demo-key"]);
+    PriceService.Connection = () => new RouteFake(r => r.RequestUri!.AbsolutePath.StartsWith("/api/search/") ? R("""[{"Code":"ABC","Exchange":"LSE","Currency":"GBX","ISIN":""}]""") : R("""{"close":250,"timestamp":1766088000}"""));
+    got = FetchSync("GB0000000054"); Check("EODHD pence", got.Values.SingleOrDefault() is { Value: 2.5m, Currency: "GBP" }, string.Join(" ", got));
     PriceService.SaveSources([]);
-    Check("saving empty clears sources", PriceService.Sources.Count == 0);
+    Check("saving empty clears sources", PriceService.Sources.Count == 0 && !File.Exists(sources));
     Console.WriteLine($"failures {fails}"); return fails; } }
