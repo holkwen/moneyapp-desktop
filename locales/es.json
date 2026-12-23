@@ -348,7 +348,7 @@
   "Securities count with what you paid.": "Los valores cuentan con lo que pagaste.",
   "Securities now": "Valores actuales",
   "Security": "Valor",
-  "Security…": "Valor…",
+  "Security…": "Seguridad…",
   "Select a category in the list first.": "Selecciona primero una categoría de la lista.",
   "Select an account in the list first.": "Selecciona primero una cuenta de la lista.",
   "Separate columns for money out and money in": "Columnas separadas para salidas y entradas",
@@ -541,5 +541,14 @@
   "Enter the exchange rate.": "Introduce el tipo de cambio.",
   "Enter a short code with 2 to 10 letters or digits.": "Introduce un código corto de 2 a 10 letras o cifras.",
   "Your rate of {0:d}. Change it if it was different.": "Tu tipo del {0:d}. Cámbialo si era distinto.",
-  "Your rate of {0:d}": "Tu tipo del {0:d}"
+  "Your rate of {0:d}": "Tu tipo del {0:d}",
+  "About": "Acerca de",
+  "It is a private, open-source hobby project. It is not a bank, a payment service or a shop, and not affiliated with one. It cannot move money.": "Es un proyecto personal de código abierto. No es un banco, ni un servicio de pago, ni una tienda, ni está afiliado a ninguno. No puede mover dinero.",
+  "Version": "Versión",
+  "Program": "Programa",
+  "Settings folder": "Carpeta de ajustes",
+  "Website": "Sitio web",
+  "Guide": "Guía",
+  "License": "Licencia",
+  "Show the version and other information about this app": "Mostrar la versión y otra información sobre esta aplicación"
 }

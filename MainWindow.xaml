@@ -115,6 +115,12 @@
       <TextBlock x:Name="PeriodText" Style="{StaticResource Quiet}" Margin="12,0"/>
       <ComboBox x:Name="UiLanguageBox" DockPanel.Dock="Right" Width="125" Margin="8,0,0,0" SelectionChanged="OnUiLanguageChanged" ToolTip="{local:T 'Language'}"/>
       <!-- Top toolbar icons from Lucide (https://lucide.dev, ISC license) -->
+      <Button DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Click="OnAbout" Margin="8,0,0,0"
+              AutomationProperties.Name="{local:T 'About'}" ToolTip="{local:T 'Show the version and other information about this app'}">
+        <Viewbox Width="16" Height="16"><Canvas Width="24" Height="24">
+          <Path Style="{StaticResource IconPath}" Data="M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0 M12 16v-4 M12 8h.01"/>
+        </Canvas></Viewbox>
+      </Button>
       <Button DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Click="OnSecurity" Margin="8,0,0,0"
               AutomationProperties.Name="{local:T 'Security…'}" ToolTip="{local:T 'Ask for Windows Hello before your data is opened'}">
         <Viewbox Width="16" Height="16"><Canvas Width="24" Height="24">

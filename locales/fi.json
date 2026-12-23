@@ -348,7 +348,7 @@
   "Securities count with what you paid.": "Arvopaperit lasketaan ostohinnalla.",
   "Securities now": "Arvopaperit nyt",
   "Security": "Arvopaperi",
-  "Security…": "Arvopaperi…",
+  "Security…": "Suojaus…",
   "Select a category in the list first.": "Valitse ensin kategoria luettelosta.",
   "Select an account in the list first.": "Valitse ensin tili luettelosta.",
   "Separate columns for money out and money in": "Erilliset sarakkeet lähtevälle ja tulevalle rahalle",
@@ -541,5 +541,14 @@
   "Enter the exchange rate.": "Anna valuuttakurssi.",
   "Enter a short code with 2 to 10 letters or digits.": "Anna lyhyt koodi, jossa on 2–10 kirjainta tai numeroa.",
   "Your rate of {0:d}. Change it if it was different.": "Kurssisi päivältä {0:d}. Muuta sitä, jos se oli eri.",
-  "Your rate of {0:d}": "Kurssisi päivältä {0:d}"
+  "Your rate of {0:d}": "Kurssisi päivältä {0:d}",
+  "About": "Tietoja",
+  "It is a private, open-source hobby project. It is not a bank, a payment service or a shop, and not affiliated with one. It cannot move money.": "Tämä on yksityinen, avoimen lähdekoodin harrastusprojekti. Se ei ole pankki, maksupalvelu eikä kauppa, eikä liity sellaisiin. Se ei voi siirtää rahaa.",
+  "Version": "Versio",
+  "Program": "Ohjelma",
+  "Settings folder": "Asetuskansio",
+  "Website": "Verkkosivusto",
+  "Guide": "Opas",
+  "License": "Lisenssi",
+  "Show the version and other information about this app": "Näytä versio ja muita tietoja tästä sovelluksesta"
 }

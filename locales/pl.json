@@ -348,7 +348,7 @@
   "Securities count with what you paid.": "Papiery wartościowe są liczone po cenie zakupu.",
   "Securities now": "Papiery wartościowe teraz",
   "Security": "Papier wartościowy",
-  "Security…": "Papier wartościowy…",
+  "Security…": "Bezpieczeństwo…",
   "Select a category in the list first.": "Najpierw wybierz kategorię z listy.",
   "Select an account in the list first.": "Najpierw wybierz konto z listy.",
   "Separate columns for money out and money in": "Osobne kolumny dla wypływów i wpływów",
@@ -541,5 +541,14 @@
   "Enter the exchange rate.": "Podaj kurs wymiany.",
   "Enter a short code with 2 to 10 letters or digits.": "Podaj krótki kod z 2 do 10 liter lub cyfr.",
   "Your rate of {0:d}. Change it if it was different.": "Twój kurs z {0:d}. Zmień go, jeśli był inny.",
-  "Your rate of {0:d}": "Twój kurs z {0:d}"
+  "Your rate of {0:d}": "Twój kurs z {0:d}",
+  "About": "O aplikacji",
+  "It is a private, open-source hobby project. It is not a bank, a payment service or a shop, and not affiliated with one. It cannot move money.": "To prywatny, otwartoźródłowy projekt hobbystyczny. Nie jest bankiem, usługą płatniczą ani sklepem i nie jest z nimi powiązany. Nie może przesyłać pieniędzy.",
+  "Version": "Wersja",
+  "Program": "Program",
+  "Settings folder": "Folder ustawień",
+  "Website": "Strona internetowa",
+  "Guide": "Przewodnik",
+  "License": "Licencja",
+  "Show the version and other information about this app": "Pokaż wersję i inne informacje o tej aplikacji"
 }

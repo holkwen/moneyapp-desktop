@@ -18,8 +18,26 @@ class P
     static List<string> Placeholders(string s) =>
         Regex.Matches(s, @"\{\d+(?::[^}]+)?\}").Select(m => m.Value).OrderBy(x => x, StringComparer.Ordinal).ToList();
 
+    static void Shot(Window v, string path)
+    {
+        var r = (FrameworkElement)v.Content;
+        int w = (int)r.ActualWidth + 40, h = (int)r.ActualHeight + 40;
+        var picture = new System.Windows.Media.DrawingVisual();
+        using (var dc = picture.RenderOpen())
+        {
+            dc.DrawRectangle(v.Background, null, new Rect(0, 0, w, h));
+            dc.DrawRectangle(new System.Windows.Media.VisualBrush(r) { Stretch = System.Windows.Media.Stretch.None }, null, new Rect(20, 20, r.ActualWidth, r.ActualHeight));
+        }
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(w, h, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        bitmap.Render(picture);
+        var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+        using var file = System.IO.File.Create(path);
+        png.Save(file);
+    }
+
     [STAThread]
-    static int Main()
+    static int Main(string[] a)
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         Check("18 languages configured", L.Languages.Length == 18, L.Languages.Length);
@@ -75,6 +93,22 @@ class P
         L.Set("en", save: false);
         Idle();
         Check("live switch back to en", (string)overview.Header == "Overview", overview.Header);
+
+        var assembly = typeof(App).Assembly.GetName().Version!;
+        Check("version is the assembly's", AboutWindow.Version == assembly.ToString(3), AboutWindow.Version);
+        foreach (var lang in L.Languages)
+        {
+            L.Set(lang.Code, save: false);
+            var about = new AboutWindow(w) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -5000, Top = 0, ShowActivated = false };
+            about.Show();
+            Idle();
+            var grid = ((StackPanel)about.Content).Children.OfType<Grid>().Single();
+            Check($"about window in {lang.Code} shows the version", about.Title == L.T("About") && grid.Children.OfType<TextBox>().Any(t => t.Text == AboutWindow.Version), about.Title);
+            if (a.Length > 0) Shot(about, System.IO.Path.Combine(a[0], $"about-{lang.Code}.png"));
+            about.Close();
+        }
+        L.Set("en", save: false);
+        if (a.Length > 0) Shot(w, System.IO.Path.Combine(a[0], "about-button.png"));
 
         w.Close();
         Console.WriteLine($"failures {fails}");

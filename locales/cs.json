@@ -348,7 +348,7 @@
   "Securities count with what you paid.": "Cenné papíry se počítají za nákupní cenu.",
   "Securities now": "Cenné papíry nyní",
   "Security": "Cenný papír",
-  "Security…": "Cenný papír…",
+  "Security…": "Zabezpečení…",
   "Select a category in the list first.": "Nejprve vyberte kategorii v seznamu.",
   "Select an account in the list first.": "Nejprve vyberte účet v seznamu.",
   "Separate columns for money out and money in": "Samostatné sloupce pro odchozí a příchozí platby",
@@ -541,5 +541,14 @@
   "Enter the exchange rate.": "Zadejte směnný kurz.",
   "Enter a short code with 2 to 10 letters or digits.": "Zadejte krátký kód z 2 až 10 písmen nebo číslic.",
   "Your rate of {0:d}. Change it if it was different.": "Váš kurz z {0:d}. Změňte ho, pokud byl jiný.",
-  "Your rate of {0:d}": "Váš kurz z {0:d}"
+  "Your rate of {0:d}": "Váš kurz z {0:d}",
+  "About": "O aplikaci",
+  "It is a private, open-source hobby project. It is not a bank, a payment service or a shop, and not affiliated with one. It cannot move money.": "Jde o soukromý open-source projekt pro radost. Není to banka, platební služba ani obchod a není s žádnou spojen. Nemůže převádět peníze.",
+  "Version": "Verze",
+  "Program": "Program",
+  "Settings folder": "Složka nastavení",
+  "Website": "Web",
+  "Guide": "Průvodce",
+  "License": "Licence",
+  "Show the version and other information about this app": "Zobrazit verzi a další informace o této aplikaci"
 }

@@ -226,6 +226,8 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
+    private void OnAbout(object sender, RoutedEventArgs e) => new AboutWindow(this).ShowDialog();
+
     private void OnSecurity(object sender, RoutedEventArgs e) => new SecurityWindow(this, CanStore ? _password : null).ShowDialog();
 
     private void OnOpen(object sender, ExecutedRoutedEventArgs e)

@@ -348,7 +348,7 @@
   "Securities count with what you paid.": "Titlurile se calculează cu suma plătită.",
   "Securities now": "Titluri acum",
   "Security": "Titlu",
-  "Security…": "Titlu…",
+  "Security…": "Securitate…",
   "Select a category in the list first.": "Selectează mai întâi o categorie din listă.",
   "Select an account in the list first.": "Selectează mai întâi un cont din listă.",
   "Separate columns for money out and money in": "Coloane separate pentru ieșiri și intrări de bani",
@@ -541,5 +541,14 @@
   "Enter the exchange rate.": "Introduceți cursul de schimb.",
   "Enter a short code with 2 to 10 letters or digits.": "Introduceți un cod scurt din 2 până la 10 litere sau cifre.",
   "Your rate of {0:d}. Change it if it was different.": "Cursul dvs. din {0:d}. Modificați-l dacă a fost altul.",
-  "Your rate of {0:d}": "Cursul dvs. din {0:d}"
+  "Your rate of {0:d}": "Cursul dvs. din {0:d}",
+  "About": "Despre",
+  "It is a private, open-source hobby project. It is not a bank, a payment service or a shop, and not affiliated with one. It cannot move money.": "Este un proiect privat, open-source, de tip hobby. Nu este o bancă, un serviciu de plăți sau un magazin și nu este afiliat cu vreunul. Nu poate muta bani.",
+  "Version": "Versiune",
+  "Program": "Program",
+  "Settings folder": "Dosarul setărilor",
+  "Website": "Site web",
+  "Guide": "Ghid",
+  "License": "Licență",
+  "Show the version and other information about this app": "Afișează versiunea și alte informații despre această aplicație"
 }

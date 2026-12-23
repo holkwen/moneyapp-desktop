@@ -348,7 +348,7 @@
   "Securities count with what you paid.": "Цінні папери враховуються за сумою покупки.",
   "Securities now": "Цінні папери зараз",
   "Security": "Цінний папір",
-  "Security…": "Цінний папір…",
+  "Security…": "Безпека…",
   "Select a category in the list first.": "Спочатку виберіть категорію зі списку.",
   "Select an account in the list first.": "Спочатку виберіть рахунок зі списку.",
   "Separate columns for money out and money in": "Окремі стовпці для списань і надходжень",
@@ -541,5 +541,14 @@
   "Enter the exchange rate.": "Введіть обмінний курс.",
   "Enter a short code with 2 to 10 letters or digits.": "Введіть короткий код із 2–10 літер або цифр.",
   "Your rate of {0:d}. Change it if it was different.": "Ваш курс від {0:d}. Змініть його, якщо він був іншим.",
-  "Your rate of {0:d}": "Ваш курс від {0:d}"
+  "Your rate of {0:d}": "Ваш курс від {0:d}",
+  "About": "Про застосунок",
+  "It is a private, open-source hobby project. It is not a bank, a payment service or a shop, and not affiliated with one. It cannot move money.": "Це приватний аматорський проєкт із відкритим кодом. Це не банк, не платіжний сервіс і не магазин, і він не пов'язаний із ними. Він не може переказувати гроші.",
+  "Version": "Версія",
+  "Program": "Програма",
+  "Settings folder": "Папка налаштувань",
+  "Website": "Вебсайт",
+  "Guide": "Посібник",
+  "License": "Ліцензія",
+  "Show the version and other information about this app": "Показати версію та іншу інформацію про цей застосунок"
 }

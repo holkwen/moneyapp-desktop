@@ -348,7 +348,7 @@
   "Securities count with what you paid.": "Effecten tellen mee voor wat u hebt betaald.",
   "Securities now": "Effecten nu",
   "Security": "Effect",
-  "Security…": "Effect…",
+  "Security…": "Beveiliging…",
   "Select a category in the list first.": "Selecteer eerst een categorie in de lijst.",
   "Select an account in the list first.": "Selecteer eerst een rekening in de lijst.",
   "Separate columns for money out and money in": "Aparte kolommen voor uitgaand en inkomend geld",
@@ -541,5 +541,14 @@
   "Enter the exchange rate.": "Voer de wisselkoers in.",
   "Enter a short code with 2 to 10 letters or digits.": "Voer een korte code van 2 tot 10 letters of cijfers in.",
   "Your rate of {0:d}. Change it if it was different.": "Je koers van {0:d}. Pas hem aan als hij anders was.",
-  "Your rate of {0:d}": "Je koers van {0:d}"
+  "Your rate of {0:d}": "Je koers van {0:d}",
+  "About": "Over",
+  "It is a private, open-source hobby project. It is not a bank, a payment service or a shop, and not affiliated with one. It cannot move money.": "Het is een particulier open-source hobbyproject. Het is geen bank, betaaldienst of winkel, en is daar niet aan verbonden. Het kan geen geld overmaken.",
+  "Version": "Versie",
+  "Program": "Programma",
+  "Settings folder": "Instellingenmap",
+  "Website": "Website",
+  "Guide": "Handleiding",
+  "License": "Licentie",
+  "Show the version and other information about this app": "De versie en andere informatie over deze app tonen"
 }

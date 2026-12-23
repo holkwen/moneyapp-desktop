@@ -348,7 +348,7 @@
   "Securities count with what you paid.": "Værdipapirer tælles med til det, du betalte.",
   "Securities now": "Værdipapirer nu",
   "Security": "Værdipapir",
-  "Security…": "Værdipapir…",
+  "Security…": "Sikkerhed…",
   "Select a category in the list first.": "Vælg først en kategori på listen.",
   "Select an account in the list first.": "Vælg først en konto på listen.",
   "Separate columns for money out and money in": "Separate kolonner for penge ud og penge ind",
@@ -541,5 +541,14 @@
   "Enter the exchange rate.": "Indtast valutakursen.",
   "Enter a short code with 2 to 10 letters or digits.": "Indtast en kort kode med 2 til 10 bogstaver eller tal.",
   "Your rate of {0:d}. Change it if it was different.": "Din kurs fra {0:d}. Ret den, hvis den var en anden.",
-  "Your rate of {0:d}": "Din kurs fra {0:d}"
+  "Your rate of {0:d}": "Din kurs fra {0:d}",
+  "About": "Om",
+  "It is a private, open-source hobby project. It is not a bank, a payment service or a shop, and not affiliated with one. It cannot move money.": "Det er et privat open source-hobbyprojekt. Det er ikke en bank, en betalingstjeneste eller en butik og er ikke tilknyttet nogen. Det kan ikke flytte penge.",
+  "Version": "Version",
+  "Program": "Program",
+  "Settings folder": "Indstillingsmappe",
+  "Website": "Websted",
+  "Guide": "Vejledning",
+  "License": "Licens",
+  "Show the version and other information about this app": "Vis version og andre oplysninger om appen"
 }

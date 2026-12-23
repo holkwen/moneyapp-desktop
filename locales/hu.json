@@ -348,7 +348,7 @@
   "Securities count with what you paid.": "Az értékpapírok a vételáron szerepelnek.",
   "Securities now": "Értékpapírok most",
   "Security": "Értékpapír",
-  "Security…": "Értékpapír…",
+  "Security…": "Biztonság…",
   "Select a category in the list first.": "Először válassz ki egy kategóriát a listából.",
   "Select an account in the list first.": "Először válassz ki egy számlát a listából.",
   "Separate columns for money out and money in": "Külön oszlop a kimenő és a bejövő pénznek",
@@ -541,5 +541,14 @@
   "Enter the exchange rate.": "Adja meg az árfolyamot.",
   "Enter a short code with 2 to 10 letters or digits.": "Adjon meg egy 2–10 betűből vagy számjegyből álló rövid kódot.",
   "Your rate of {0:d}. Change it if it was different.": "Az Ön árfolyama, {0:d}. Módosítsa, ha más volt.",
-  "Your rate of {0:d}": "Az Ön árfolyama, {0:d}"
+  "Your rate of {0:d}": "Az Ön árfolyama, {0:d}",
+  "About": "Névjegy",
+  "It is a private, open-source hobby project. It is not a bank, a payment service or a shop, and not affiliated with one. It cannot move money.": "Ez egy privát, nyílt forráskódú hobbiprojekt. Nem bank, nem fizetési szolgáltató és nem áruház, és nem áll kapcsolatban ilyenekkel. Nem tud pénzt mozgatni.",
+  "Version": "Verzió",
+  "Program": "Program",
+  "Settings folder": "Beállítások mappája",
+  "Website": "Webhely",
+  "Guide": "Útmutató",
+  "License": "Licenc",
+  "Show the version and other information about this app": "A verzió és egyéb információk megjelenítése az alkalmazásról"
 }

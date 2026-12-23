@@ -55,6 +55,7 @@ dotnet publish MoneyAppDesktop.csproj -c Release -r win-x64 --self-contained fal
 | `Brokers.cs`, `Trades.cs`, `Records.cs`, `Prices.cs` | holdings, typed trades, broker data in the file, prices |
 | `Assistant.cs`, `AssistantTools.cs`, `Suggestions.cs` | the language model |
 | `MainWindow.*`, `Charts.cs` | the window |
+| `AboutWindow.cs` | version, folders and links |
 | `Loc.cs`, `locales/*.json` | UI translations (18 languages) |
 
 ### Adding a bank

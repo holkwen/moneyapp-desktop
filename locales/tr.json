@@ -348,7 +348,7 @@
   "Securities count with what you paid.": "Menkul kıymetler ödediğiniz tutarla hesaplanır.",
   "Securities now": "Güncel menkul kıymetler",
   "Security": "Menkul kıymet",
-  "Security…": "Menkul kıymet…",
+  "Security…": "Güvenlik…",
   "Select a category in the list first.": "Önce listeden bir kategori seçin.",
   "Select an account in the list first.": "Önce listeden bir hesap seçin.",
   "Separate columns for money out and money in": "Para çıkışı ve para girişi için ayrı sütunlar",
@@ -541,5 +541,14 @@
   "Enter the exchange rate.": "Döviz kurunu girin.",
   "Enter a short code with 2 to 10 letters or digits.": "2 ile 10 harf veya rakamdan oluşan kısa bir kod girin.",
   "Your rate of {0:d}. Change it if it was different.": "{0:d} tarihli kurunuz. Farklıysa değiştirin.",
-  "Your rate of {0:d}": "{0:d} tarihli kurunuz"
+  "Your rate of {0:d}": "{0:d} tarihli kurunuz",
+  "About": "Hakkında",
+  "It is a private, open-source hobby project. It is not a bank, a payment service or a shop, and not affiliated with one. It cannot move money.": "Bu, özel ve açık kaynaklı bir hobi projesidir. Bir banka, ödeme hizmeti veya mağaza değildir ve bunlarla bağlantılı değildir. Para transferi yapamaz.",
+  "Version": "Sürüm",
+  "Program": "Program",
+  "Settings folder": "Ayarlar klasörü",
+  "Website": "Web sitesi",
+  "Guide": "Kılavuz",
+  "License": "Lisans",
+  "Show the version and other information about this app": "Sürümü ve bu uygulamayla ilgili diğer bilgileri göster"
 }

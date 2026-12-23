@@ -32,6 +32,7 @@ The app opens the last file by itself. With **Remember on this PC**, it doesn't 
 - Under **Categories > Edit categories**, every category has a group that decides what it counts as. Refunds lower your expenses, investments are counted apart, and transfers between your own accounts count as neither.
 - The app saves every change at once. If the phone changed the file meanwhile, the window shows it when you come back; F5 reads it again.
 - **Language:** the app follows your Windows language automatically (18 European languages supported). Use the language menu in the top-right toolbar to switch anytime.
+- **Version:** the **i** button next to the language menu shows which version you have, and where the program and its settings are.
 
 ### Several currencies
 
