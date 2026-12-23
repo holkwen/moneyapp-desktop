@@ -45,7 +45,7 @@ public partial class MainWindow
 
     private async Task<bool> FindModels()
     {
-        _assistant ??= new(_ask.Port);
+        _assistant ??= _ask.Connect();
         try
         {
             var models = await _assistant.LoadedModels();
@@ -54,7 +54,7 @@ public partial class MainWindow
             AskModel.ItemsSource = models;
             AskModel.SelectedItem = models.Contains(_ask.Model) ? _ask.Model : models.FirstOrDefault();
             _busy = was;
-            AskState.Text = models.Count > 0 ? L.T("Runs on this PC. It can read your data, but not change it.") : L.T("No model is loaded in LM Studio. Load one there, then click Refresh.");
+            AskState.Text = models.Count > 0 ? L.T("Runs on this PC. It can read your data, but not change it.") : L.F("No model is loaded in {0}. Load one there, then click Refresh.", _ask.Name);
             return models.Count > 0;
         }
         catch (AssistantException ex)
@@ -80,6 +80,18 @@ public partial class MainWindow
         ForgetAnswers();
         _assistant = null;
         await ShowAsk();
+    }
+
+    private async void OnAskServer(object sender, RoutedEventArgs e)
+    {
+        if (new AskServerWindow(this, _ask).ShowDialog() != true) return;
+        _asking?.Cancel();
+        _ask.Save(AskFile);
+        ForgetAnswers();
+        _assistant = null;
+        AskModel.ItemsSource = null;
+        await ShowAsk();
+        if (_ask.On && _asking != null) await FindModels(); // the stopped question is still ending
     }
 
     private async void OnAskRefresh(object sender, RoutedEventArgs e) => await FindModels();

@@ -307,7 +307,7 @@ public sealed class BankRuleWindow : FormWindow
         string ask = L.T("Ask the AI model");
         var button = AddButton(ask, Dock.Left, null);
         button.IsCancel = false;
-        button.ToolTip = L.T("The model in LM Studio on this PC gets the names of the columns and five lines, and suggests what they mean. You see the result before anything is saved.");
+        button.ToolTip = L.T("The model in LM Studio or Strata on this PC gets the names of the columns and five lines, and suggests what they mean. You see the result before anything is saved.");
         button.Click += async (_, _) =>
         {
             if (running != null) { running.Cancel(); return; }

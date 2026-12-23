@@ -271,9 +271,9 @@ public partial class MainWindow
 
     private async Task<(Assistant, string Model)> FindModel()
     {
-        var assistant = _assistant ??= new(_ask.Port);
+        var assistant = _assistant ??= _ask.Connect();
         var models = await assistant.LoadedModels();
-        return (assistant, models.Contains(_ask.Model) ? _ask.Model : models.FirstOrDefault() ?? throw new AssistantException(L.T("No model is loaded in LM Studio. Load one there, then try again.")));
+        return (assistant, models.Contains(_ask.Model) ? _ask.Model : models.FirstOrDefault() ?? throw new AssistantException(L.F("No model is loaded in {0}. Load one there, then try again.", _ask.Name)));
     }
 
     /// <summary>Only offered while the Ask tab is turned on, as it uses the same model.</summary>

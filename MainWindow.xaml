@@ -458,17 +458,21 @@
           <Border x:Name="AskOff" Style="{StaticResource Card}" VerticalAlignment="Top">
             <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="4">
               <TextBlock Text="{local:T 'Ask questions about your data'}" Style="{StaticResource Heading}" Margin="0,0,0,8"/>
-              <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Viz.Ink}" LineHeight="20" Text="{local:T 'A language model in LM Studio on this PC answers your questions. MoneyApp does all calculations and shows its figures below each answer. The model can read your data, but not change it, and conversations are not saved here. It can also suggest categories in Bank check &gt; Add missing.'}"/>
-              <TextBlock TextWrapping="Wrap" Style="{StaticResource Quiet}" LineHeight="20" Margin="0,8,0,0" Text="{local:T 'MoneyApp sends the questions, categories, figures and the bookings in question only to LM Studio on this PC. LM Studio may write them unencrypted into its own logs; check its server settings. Answers can be wrong, so look at the figures.'}"/>
-              <Button Content="{local:T 'Turn on'}" Click="OnAskTurnOn" HorizontalAlignment="Left" Margin="0,14,0,0"/>
+              <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Viz.Ink}" LineHeight="20" Text="{local:T 'A language model in LM Studio or Strata on this PC answers your questions. MoneyApp does all calculations and shows its figures below each answer. The model can read your data, but not change it, and conversations are not saved here. It can also suggest categories in Bank check &gt; Add missing.'}"/>
+              <TextBlock TextWrapping="Wrap" Style="{StaticResource Quiet}" LineHeight="20" Margin="0,8,0,0" Text="{local:T 'MoneyApp sends the questions, categories, figures and the bookings in question only to LM Studio or Strata on this PC. LM Studio or Strata may write them unencrypted into its own logs; check its server settings. Answers can be wrong, so look at the figures.'}"/>
+              <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                <Button Content="{local:T 'Turn on'}" Click="OnAskTurnOn" Margin="0,0,8,0"/>
+                <Button Content="{local:T 'Server…'}" Click="OnAskServer" ToolTip="{local:T 'Choose the program that runs the language model'}"/>
+              </StackPanel>
             </StackPanel>
           </Border>
           <Border x:Name="AskPanel" Style="{StaticResource Card}" Visibility="Collapsed">
             <DockPanel>
               <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                 <TextBlock Text="{local:T 'Model'}" Style="{StaticResource Quiet}" Margin="0,0,6,0"/>
-                <ComboBox x:Name="AskModel" Width="210" SelectionChanged="OnAskModelChanged" Margin="0,0,8,4" ToolTip="{local:T 'The models loaded in LM Studio'}"/>
-                <Button Content="{local:T 'Refresh'}" Click="OnAskRefresh" Margin="0,0,14,4" ToolTip="{local:T 'Look again which models are loaded in LM Studio'}"/>
+                <ComboBox x:Name="AskModel" Width="210" SelectionChanged="OnAskModelChanged" Margin="0,0,8,4" ToolTip="{local:T 'The models loaded in LM Studio or Strata'}"/>
+                <Button Content="{local:T 'Refresh'}" Click="OnAskRefresh" Margin="0,0,8,4" ToolTip="{local:T 'Look again which models are loaded in LM Studio or Strata'}"/>
+                <Button Content="{local:T 'Server…'}" Click="OnAskServer" Margin="0,0,14,4" ToolTip="{local:T 'Choose the program that runs the language model'}"/>
                 <TextBlock Text="{local:T 'Answer in'}" Style="{StaticResource Quiet}" Margin="0,0,6,0"/>
                 <ComboBox x:Name="AskLanguage" Width="180" SelectionChanged="OnAskLanguageChanged" Margin="0,0,14,4"/>
                 <Button Content="{local:T 'New conversation'}" Click="OnAskNew" Margin="0,0,8,4" ToolTip="{local:T 'Forget the questions and answers so far'}"/>

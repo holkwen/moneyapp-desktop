@@ -9,7 +9,7 @@ namespace MoneyAppDesktop;
 public sealed record KnownShop(string Name, bool Outgoing, string Category, DateOnly Last);
 
 /// <summary>
-/// Lets a language model in LM Studio propose categories for bookings from shops that were never entered before.
+/// Lets a language model in LM Studio or Strata propose categories for bookings from shops that were never entered before.
 /// It can only pick from the user's own categories, and its proposals are marked and never ticked by the app.
 /// </summary>
 public static partial class Suggestions

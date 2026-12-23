@@ -78,6 +78,13 @@ When multiple providers are configured, they are tried in order and only securit
 - Click **Update prices** to refresh all holdings, or select specific rows in the table and click **Update N selected** to refresh only those.
 - The **Updated** and **Source** columns show when each holding's price was last refreshed and which provider supplied it.
 
+## Asking questions
+
+The **Ask** tab answers questions about your entries with a language model on your own PC. It is off until you turn it on.
+
+- **LM Studio:** load a model and turn on the server in its Developer section.
+- **Strata:** load a model, and create or copy the API key on its **Serving** page. In MoneyApp, click **Server…** on the **Ask** tab, choose Strata and enter the key.
+
 ## If something goes wrong
 
 - **Safety copies** from before each change are in `%LOCALAPPDATA%\MoneyAppDesktop\copies`. They open with your password.

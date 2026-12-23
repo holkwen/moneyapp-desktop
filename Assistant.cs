@@ -1,18 +1,45 @@
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace MoneyAppDesktop;
 
 public sealed class AssistantSettings
 {
+    public const string LmStudio = "LM Studio", Strata = "Strata";
+    private static string KeyFile => MainWindow.SettingsFile("assistant-key.bin");
+
     public bool On { get; set; }
+    /// <summary>Strata, or anything else for LM Studio.</summary>
+    public string Server { get; set; } = "";
     public int Port { get; set; } = 1234;
+    public int StrataPort { get; set; } = 47831;
     public string Model { get; set; } = "";
     public string Language { get; set; } = "";
+
+    [JsonIgnore] public string Name => Server == Strata ? Strata : LmStudio;
+
+    public Assistant Connect() => Server == Strata ? new(StrataPort, Strata, ReadKey()) : new(Port);
+
+    /// <summary>The API key of Strata, encrypted by Windows for the current user. Empty if there is none.</summary>
+    public static string ReadKey()
+    {
+        try { return File.Exists(KeyFile) ? Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(KeyFile), null, DataProtectionScope.CurrentUser)) : ""; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { return ""; }
+    }
+
+    public static void SaveKey(string key)
+    {
+        if (key.Length == 0) { File.Delete(KeyFile); return; }
+        Directory.CreateDirectory(Path.GetDirectoryName(KeyFile)!);
+        File.WriteAllBytes(KeyFile, ProtectedData.Protect(Encoding.UTF8.GetBytes(key), null, DataProtectionScope.CurrentUser));
+    }
 
     public static AssistantSettings Load(string path)
     {
@@ -30,35 +57,50 @@ public sealed class AssistantSettings
 public sealed class AssistantException(string message) : Exception(message);
 
 /// <summary>
-/// Talks to a language model in LM Studio. The address is always this PC itself (127.0.0.1), without proxy or redirects, so
+/// Talks to a language model in LM Studio or Strata. The address is always this PC itself (127.0.0.1), without proxy or redirects, so
 /// this program sends nothing anywhere else. Nothing is sent before the user turns this on and opens the tab.
 /// </summary>
-public sealed class Assistant(int port)
+public sealed class Assistant(int port, string server = AssistantSettings.LmStudio, string key = "")
 {
     private const int MaxRounds = 10, MaxTokens = 8000, MaxTurns = 8;
 
-    /// <summary>Tests replace this to answer without LM Studio.</summary>
+    /// <summary>Tests replace this to answer without a real server.</summary>
     public static Func<HttpMessageHandler> Connection { get; set; } = () => new HttpClientHandler { UseProxy = false, UseCookies = false, AllowAutoRedirect = false };
 
-    private readonly HttpClient _client = new(Connection()) { BaseAddress = new Uri($"http://127.0.0.1:{port}/"), Timeout = Timeout.InfiniteTimeSpan };
+    private readonly HttpClient _client = Client(port, key);
     private readonly List<(string Question, string Answer)> _earlier = [];
+
+    private static HttpClient Client(int port, string key)
+    {
+        var client = new HttpClient(Connection()) { BaseAddress = new Uri($"http://127.0.0.1:{port}/"), Timeout = Timeout.InfiniteTimeSpan };
+        if (key.Length > 0) client.DefaultRequestHeaders.Authorization = new("Bearer", key);
+        return client;
+    }
 
     public void Forget() => _earlier.Clear();
 
-    /// <summary>The models loaded now. Loading one is left to LM Studio, as a second one may not fit into memory.</summary>
+    /// <summary>The models loaded now. Loading one is left to the server, as a second one may not fit into memory.</summary>
     public async Task<List<string>> LoadedModels()
     {
+        bool strata = server == AssistantSettings.Strata;
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         try
         {
-            var answer = JsonNode.Parse(await _client.GetStringAsync("api/v0/models", limit.Token));
+            using var reply = await _client.GetAsync(strata ? "v1/models" : "api/v0/models", limit.Token);
+            if (strata && reply.StatusCode == HttpStatusCode.Unauthorized) throw WrongKey();
+            var answer = JsonNode.Parse(await reply.EnsureSuccessStatusCode().Content.ReadAsStringAsync(limit.Token));
+            if (strata) // it may also list models that make pictures
+                return answer?["data"]?.AsArray().Where(m => (string?)m?["status"]?["value"] is null or "loaded"
+                    && (m?["architecture"]?["output_modalities"] is not JsonArray made || made.Any(x => (string?)x == "text"))).Select(m => (string)m!["id"]!).ToList() ?? [];
             return answer?["data"]?.AsArray().Where(m => (string?)m?["state"] == "loaded" && (string?)m?["type"] is "llm" or "vlm").Select(m => (string)m!["id"]!).ToList() ?? [];
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException or OperationCanceledException)
         {
-            throw new AssistantException("LM Studio does not answer. Start it and turn on its server in the Developer section.");
+            throw new AssistantException(strata ? L.T("Strata does not answer. Start it and load a model.") : "LM Studio does not answer. Start it and turn on its server in the Developer section.");
         }
     }
+
+    private static AssistantException WrongKey() => new(L.T("Strata does not accept the API key. Copy it from the Serving page in Strata and enter it under Server…"));
 
     /// <summary>Progress gets the answer so far (true), or what is happening until it begins (false).</summary>
     public async Task<string> Ask(string model, string question, string language, AssistantTools tools, JsonArray definitions, Action<string, bool> progress, CancellationToken cancel)
@@ -131,7 +173,8 @@ public sealed class Assistant(int port)
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, "v1/chat/completions") { Content = new StringContent(body.ToJsonString(), Encoding.UTF8, new MediaTypeHeaderValue("application/json")) };
             using var answer = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel);
-            if (!answer.IsSuccessStatusCode) throw new AssistantException($"LM Studio refused the question ({(int)answer.StatusCode}). {Error(await answer.Content.ReadAsStringAsync(cancel))}".Trim());
+            if (server == AssistantSettings.Strata && answer.StatusCode == HttpStatusCode.Unauthorized) throw WrongKey();
+            if (!answer.IsSuccessStatusCode) throw new AssistantException($"{server} refused the question ({(int)answer.StatusCode}). {Error(await answer.Content.ReadAsStringAsync(cancel))}".Trim());
             using var reader = new StreamReader(await answer.Content.ReadAsStreamAsync(cancel), Encoding.UTF8);
             while (await reader.ReadLineAsync(cancel) is { } line)
             {
@@ -139,7 +182,7 @@ public sealed class Assistant(int port)
                 string data = line[5..].Trim();
                 if (data == "[DONE]") break;
                 var node = JsonNode.Parse(data);
-                if (node?["error"] != null) throw new AssistantException(("LM Studio reports an error. " + Error(data)).Trim());
+                if (node?["error"] != null) throw new AssistantException((server + " reports an error. " + Error(data)).Trim());
                 if (node?["choices"] is not JsonArray { Count: > 0 } choices) continue;
                 finish = (string?)choices[0]!["finish_reason"] ?? finish;
                 var delta = choices[0]!["delta"];
@@ -159,7 +202,7 @@ public sealed class Assistant(int port)
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or InvalidOperationException)
         {
-            throw new AssistantException("The connection to LM Studio broke off. Is it still running, with the model loaded?");
+            throw new AssistantException($"The connection to {server} broke off. Is it still running, with the model loaded?");
         }
         return (text.ToString(), calls.Values.Select(c => (c.Id, c.Name, c.Arguments.ToString())).ToList(), finish);
     }

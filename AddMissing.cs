@@ -171,7 +171,7 @@ public sealed class AddMissingWindow : Window
     private void AddSuggest(DockPanel buttons, Func<IReadOnlyList<MissingRow>, Action<string>, CancellationToken, Task<(int Found, int Asked)>> suggest)
     {
         CancellationTokenSource? running = null;
-        var button = new Button { Content = L.T("Suggest categories"), Margin = new(0, 0, 12, 0), IsEnabled = _rows.Any(r => r.Suggestable), ToolTip = L.T("The model in LM Studio on this PC suggests a category for the rows without a choice") };
+        var button = new Button { Content = L.T("Suggest categories"), Margin = new(0, 0, 12, 0), IsEnabled = _rows.Any(r => r.Suggestable), ToolTip = L.T("The model in LM Studio or Strata on this PC suggests a category for the rows without a choice") };
         var state = new TextBlock { Style = (Style)Owner.FindResource("Quiet"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 620 };
         void Say(string text) => (state.Text, state.ToolTip) = (text, text);
         button.Click += async (_, _) =>
