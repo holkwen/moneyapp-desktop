@@ -332,12 +332,24 @@ public partial class MainWindow : Window
         {
             WealthTile(ledger),
             new Tile(L.T("Total balance"), Money.Whole(worth), L.F("on {0:d}", period.To), quiet, L.T("All accounts as entered in the app")),
+            period.To >= ledger.Last ? ExpectedTile(ledger) : null,
             WithChange(L.T("Income"), income, Flow.Income, true),
             WithChange(L.T("Expenses"), expense, Flow.Expense, false),
             new Tile(L.T("Saved"), Money.Whole(saved), income > 0 ? L.F("{0:P1} of income", saved / income) : "", quiet),
             new Tile(L.T("Invested"), Money.Whole(invested), L.T("part of what you saved"), quiet),
             new Tile(L.T("Average spent per day"), Money.Full(expense / days), L.F("after {0} refunds", Money.Whole(refunds)), quiet),
         }.OfType<Tile>().ToList();
+    }
+
+    /// <summary>What all accounts together should have at the end of the month. Null if nothing is known to come.</summary>
+    private static Tile? ExpectedTile(Ledger ledger)
+    {
+        var outlook = Outlook.Of(ledger, Today);
+        if (outlook.Moves.Count == 0 && ledger.Rules.Count == 0) return null;
+        var now = ledger.Balances(Today);
+        decimal total = outlook.Expected.Sum(a => ledger.Rates.Worth(a.Key, a.Value, DateOnly.MaxValue));
+        var changed = outlook.Expected.Where(a => a.Value != now.GetValueOrDefault(a.Key)).OrderBy(a => a.Key, StringComparer.CurrentCulture).Select(a => $"{a.Key}: ≈ {Money.In(a.Value, ledger.Rates.Of(a.Key))}");
+        return new(L.T("Expected at month end"), "≈ " + Money.Whole(total), L.F("on {0:d}", outlook.End), Theme.Get("Ink2"), string.Join("\n", changed.Prepend(L.T("Known payments only, without everyday spending"))));
     }
 
     private void BuildAccounts(Ledger ledger, Period period)

@@ -621,5 +621,7 @@
   "Balance after": "Saldo efter",
   "Pay all that is owed": "Betala hela skulden",
   "The amount is what {0} owes on that day. You confirm it each time.": "Beloppet är skulden på {0} den dagen. Du bekräftar det varje gång.",
-  "all that is owed": "hela skulden"
+  "all that is owed": "hela skulden",
+  "Expected at month end": "Väntat vid månadens slut",
+  "Known payments only, without everyday spending": "Endast kända betalningar, utan vardagliga utgifter"
 }

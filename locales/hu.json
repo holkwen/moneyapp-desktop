@@ -621,5 +621,7 @@
   "Balance after": "Egyenleg utána",
   "Pay all that is owed": "A teljes tartozás kifizetése",
   "The amount is what {0} owes on that day. You confirm it each time.": "Az összeg a(z) {0} számla aznapi tartozása. Minden alkalommal meg kell erősíteni.",
-  "all that is owed": "a teljes tartozás"
+  "all that is owed": "a teljes tartozás",
+  "Expected at month end": "Várható a hónap végén",
+  "Known payments only, without everyday spending": "Csak az ismert fizetések, a mindennapi kiadások nélkül"
 }

@@ -59,7 +59,7 @@ const on = async (d, day) => {
     globalThis.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } }; }` }, d.s)).identifier;
   await d.go(); await settle(d); await sleep(200);
 };
-const money = async (d, name = "Giro") => (await balance(d, name))?.match(/-?€[\d,.]+/)?.[0];
+const money = async (d, name = "Giro") => (await balance(d, name))?.match(/-?€[\d,.]+/g)?.at(-1);
 const hint = d => d.js("document.querySelector('#f-next')?.innerText");
 const toast = d => d.js("document.querySelector('#toast').innerText");
 const list = async d => { await d.click("Accounts"); await d.click("Recurring payments"); return (await d.text()).replace(/\s+/g, " "); };
@@ -140,6 +140,7 @@ try {
   await buy("450"); await c.click("Add"); await c.click("Transfer"); await pick(c, "#f-category", "Transfer"); await pick(c, "#f-from", "Giro"); await pick(c, "#f-to", "Card"); await pick(c, "#f-repeat", "last"); check("needs an amount at first", await c.js("!!document.querySelector('#amount') && !!document.querySelector('#f-ask')"));
   await c.js("document.querySelector('#f-owed').click()"); await sleep(200); check("no amount, always asked", await c.js("!document.querySelector('#amount') && !document.querySelector('#f-ask')") && /last working day, all that is owed.*Thu, Dec 31, 2026.*what Card owes/.test(await hint(c)), await hint(c)); await c.js("document.querySelector('#toast').className=''; document.querySelector('#f-next').scrollIntoView({block:'end'})"); await c.shot("recur-owed");
   await c.click("Save"); await settle(c); t = await list(c); check("takes what is owed", /Transfer Every month, on the last working day, all that is owed · Next: Thu, Dec 31, 2026 · Giro → Card ≈ €450.00/.test(t) && /Giro: €50.00 → Card: €0.00/.test(t), t); check("no warning while there is enough for the card", !/below zero/.test(await c.text()));
+  await c.click("Accounts"); t = (await c.text()).replace(/\s+/g, " "); check("expected at month end", /Giro [^ ]*2026: ≈ €50.00 €500.00/.test(t) && /Total €50.00 Expected at month end .*2026 · Known payments only, without everyday spending ≈ €50.00/.test(t), t); await c.js("document.querySelector('#toast').className=''"); await c.shot("recur-expected");
   await buy("70"); check("warning about the card", /Giro may fall below zero on Thu, Dec 31, 2026/.test(await c.text()), await c.text()); await list(c); await c.shot("recur-card");
   await on(c, "2027-01-04"); check("asks for the card", /Recurring payments to confirm: 1/.test(await c.text()), await c.text()); await buy("30"); await list(c); await c.js("[...document.querySelectorAll('#view .warn .row')][0].click()"); await sleep(200); check("without what was bought since", await value(c, "#amount") === "520.00" && await value(c, "#f-date") === "2026-12-31", await value(c, "#amount")); await c.click("Save"); await settle(c);
   check("card is paid", await money(c, "Card") === "-€30.00" && await money(c) === "-€20.00", await money(c, "Card")); t = await list(c); check("next time the rest", !/To confirm/.test(t) && /Jan 29, 2027 · Giro: -⁠€50.00 → Card: €0.00/.test(t), t);

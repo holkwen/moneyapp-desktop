@@ -621,5 +621,7 @@
   "Balance after": "Sonraki bakiye",
   "Pay all that is owed": "Borcun tamamını öde",
   "The amount is what {0} owes on that day. You confirm it each time.": "Tutar, {0} hesabının o günkü borcudur. Her seferinde onaylarsınız.",
-  "all that is owed": "borcun tamamı"
+  "all that is owed": "borcun tamamı",
+  "Expected at month end": "Ay sonunda beklenen",
+  "Known payments only, without everyday spending": "Yalnızca bilinen ödemeler, günlük harcamalar hariç"
 }

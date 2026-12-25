@@ -13,9 +13,10 @@ public sealed record Low(string Account, decimal Now, decimal Lowest, Move? Afte
 /// <summary>
 /// What the known payments of the next days do to each account: recurring ones, and entries with a later date. Everyday spending is not guessed.
 /// What still waits for an answer counts today. On the same day, money leaves an account before any arrives, so the lowest balance is the worst case.
+/// Expected is the balance of every account at the end of the month, whose last day is End.
 /// MoneyApp\recur.js has the same rules, and outlook-cases.json there tests both.
 /// </summary>
-public sealed record Outlook(IReadOnlyList<Move> Moves, IReadOnlyList<Low> Accounts)
+public sealed record Outlook(IReadOnlyList<Move> Moves, IReadOnlyList<Low> Accounts, DateOnly End, IReadOnlyDictionary<string, decimal> Expected)
 {
     public static Outlook Of(Ledger ledger, DateOnly today, int days = 31)
     {
@@ -45,6 +46,13 @@ public sealed record Outlook(IReadOnlyList<Move> Moves, IReadOnlyList<Low> Accou
             }
             if (pays) accounts.Add(low);
         }
-        return new(moves, accounts);
+        var end = new DateOnly(today.Year, today.Month, DateTime.DaysInMonth(today.Year, today.Month));
+        var expected = new Dictionary<string, decimal>(start);
+        foreach (var m in moves.Where(m => m.Date <= end))
+        {
+            if (m.From.Length > 0) expected[m.From] = expected.GetValueOrDefault(m.From) - m.Out;
+            if (m.To.Length > 0) expected[m.To] = expected.GetValueOrDefault(m.To) + m.In;
+        }
+        return new(moves, accounts, end, expected);
     }
 }

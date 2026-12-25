@@ -621,5 +621,7 @@
   "Balance after": "Залишок після",
   "Pay all that is owed": "Сплатити весь борг",
   "The amount is what {0} owes on that day. You confirm it each time.": "Сума — це борг на рахунку {0} того дня. Ви щоразу її підтверджуєте.",
-  "all that is owed": "весь борг"
+  "all that is owed": "весь борг",
+  "Expected at month end": "Очікується на кінець місяця",
+  "Known payments only, without everyday spending": "Лише відомі платежі, без щоденних витрат"
 }

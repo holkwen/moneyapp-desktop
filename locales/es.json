@@ -621,5 +621,7 @@
   "Balance after": "Saldo después",
   "Pay all that is owed": "Pagar todo lo que se debe",
   "The amount is what {0} owes on that day. You confirm it each time.": "El importe es lo que {0} debe ese día. Lo confirmas cada vez.",
-  "all that is owed": "todo lo que se debe"
+  "all that is owed": "todo lo que se debe",
+  "Expected at month end": "Previsto a fin de mes",
+  "Known payments only, without everyday spending": "Solo pagos conocidos, sin los gastos cotidianos"
 }
