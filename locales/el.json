@@ -618,5 +618,8 @@
   "Not below today's balance": "Όχι κάτω από το σημερινό υπόλοιπο",
   "With the balance after each payment. Everyday spending is not included. On the same day, money goes out before it comes in.": "Με το υπόλοιπο μετά από κάθε πληρωμή. Τα καθημερινά έξοδα δεν περιλαμβάνονται. Την ίδια ημέρα, τα χρήματα πρώτα φεύγουν και μετά έρχονται.",
   "{0} may fall below zero on {1}": "{0}: μπορεί να πέσει κάτω από το μηδέν στις {1}",
-  "Balance after": "Υπόλοιπο μετά"
+  "Balance after": "Υπόλοιπο μετά",
+  "Pay all that is owed": "Πληρωμή όλης της οφειλής",
+  "The amount is what {0} owes on that day. You confirm it each time.": "Το ποσό είναι η οφειλή του λογαριασμού {0} εκείνη την ημέρα. Το επιβεβαιώνετε κάθε φορά.",
+  "all that is owed": "όλη η οφειλή"
 }

@@ -13,7 +13,7 @@ let server = spawn(process.execPath, [APP + "/serve.mjs", "8163"], { stdio: "ign
 const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--remote-debugging-port=9363", "--user-data-dir=" + profile.replaceAll("/", "\\"), "--no-first-run", "--lang=en-US", "about:blank"], { stdio: "ignore" });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const stop = code => { server.kill(); edge.kill(); process.exit(code); };
-setTimeout(() => { console.log("TIMEOUT"); stop(1); }, 110000 * SLOW);
+setTimeout(() => { console.log("TIMEOUT"); stop(1); }, 130000 * SLOW);
 let fails = 0;
 const check = (n, ok, info = "") => { if (!ok) fails++; console.log(ok ? "ok  " : "FAIL", n, ok ? "" : info); };
 let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); try { ver = await (await fetch("http://127.0.0.1:9363/json/version")).json(); } catch {} }
@@ -133,6 +133,16 @@ try {
   await b.click("Backup"); await b.click("Download a copy"); f = null; for (let i = 0; i < 60 && !f; i++) { await sleep(100); f = readdirSync(dl).find(x => x !== "first.moneyapp" && x.endsWith(".moneyapp")); }
   await a.click("Backup"); await a.file("Check or merge a file", `${dl}/${f}`); await sleep(600); check("nothing to merge", /Identical/.test(await a.text()) || /Merge into this app/.test(await a.text()), await a.text()); if (/Merge into/.test(await a.text())) { await a.click("Merge into this app"); await settle(a); } check("nothing twice", await money(a) === sum, await money(a));
   copyFileSync(`${dl}/${f}`, S + "/shots/recurring-phone.moneyapp");
+  // a card that takes all it is owed from the account at the end of the month
+  const c = last = await device(false); await on(c, "2026-12-25"); await c.type("#currency", "EUR"); await c.type("#account-name", "Giro"); await c.type("#account-start", "500"); await c.click("Start"); await settle(c); await sleep(300);
+  await c.click("Accounts"); await c.type("#account-name", "Card"); await c.click("Add account"); await settle(c);
+  const buy = async amount => { await c.click("Add"); await c.click("Expense"); await c.type("#amount", amount); await pick(c, "#f-category", "Leisure"); await pick(c, "#f-from", "Card"); await c.click("Save"); await settle(c); };
+  await buy("450"); await c.click("Add"); await c.click("Transfer"); await pick(c, "#f-category", "Transfer"); await pick(c, "#f-from", "Giro"); await pick(c, "#f-to", "Card"); await pick(c, "#f-repeat", "last"); check("needs an amount at first", await c.js("!!document.querySelector('#amount') && !!document.querySelector('#f-ask')"));
+  await c.js("document.querySelector('#f-owed').click()"); await sleep(200); check("no amount, always asked", await c.js("!document.querySelector('#amount') && !document.querySelector('#f-ask')") && /last working day, all that is owed.*Thu, Dec 31, 2026.*what Card owes/.test(await hint(c)), await hint(c)); await c.js("document.querySelector('#toast').className=''; document.querySelector('#f-next').scrollIntoView({block:'end'})"); await c.shot("recur-owed");
+  await c.click("Save"); await settle(c); t = await list(c); check("takes what is owed", /Transfer Every month, on the last working day, all that is owed · Next: Thu, Dec 31, 2026 · Giro → Card ≈ €450.00/.test(t) && /Giro: €50.00 → Card: €0.00/.test(t), t); check("no warning while there is enough for the card", !/below zero/.test(await c.text()));
+  await buy("70"); check("warning about the card", /Giro may fall below zero on Thu, Dec 31, 2026/.test(await c.text()), await c.text()); await list(c); await c.shot("recur-card");
+  await on(c, "2027-01-04"); check("asks for the card", /Recurring payments to confirm: 1/.test(await c.text()), await c.text()); await buy("30"); await list(c); await c.js("[...document.querySelectorAll('#view .warn .row')][0].click()"); await sleep(200); check("without what was bought since", await value(c, "#amount") === "520.00" && await value(c, "#f-date") === "2026-12-31", await value(c, "#amount")); await c.click("Save"); await settle(c);
+  check("card is paid", await money(c, "Card") === "-€30.00" && await money(c) === "-€20.00", await money(c, "Card")); t = await list(c); check("next time the rest", !/To confirm/.test(t) && /Jan 29, 2027 · Giro: -⁠€50.00 → Card: €0.00/.test(t), t);
   check("no errors in the page", !problems.length, problems.join("\n"));
 } catch (e) { fails++; console.log("FAIL stopped:", e.stack, "\n" + await last?.text().catch(() => ""), problems.join("\n")); await last?.shot("stopped"); }
 console.log(fails ? `${fails} failed` : "all passed");

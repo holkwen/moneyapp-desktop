@@ -618,5 +618,8 @@
   "Not below today's balance": "Niet onder het saldo van vandaag",
   "With the balance after each payment. Everyday spending is not included. On the same day, money goes out before it comes in.": "Met het saldo na elke betaling. Dagelijkse uitgaven zijn niet inbegrepen. Op dezelfde dag gaat geld er eerst af voordat er geld bij komt.",
   "{0} may fall below zero on {1}": "{0} kan onder nul komen op {1}",
-  "Balance after": "Saldo erna"
+  "Balance after": "Saldo erna",
+  "Pay all that is owed": "Alles betalen wat openstaat",
+  "The amount is what {0} owes on that day. You confirm it each time.": "Het bedrag is wat er die dag op {0} openstaat. Je bevestigt het elke keer.",
+  "all that is owed": "alles wat openstaat"
 }

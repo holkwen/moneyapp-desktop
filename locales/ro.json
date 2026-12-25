@@ -618,5 +618,8 @@
   "Not below today's balance": "Nu sub soldul de azi",
   "With the balance after each payment. Everyday spending is not included. On the same day, money goes out before it comes in.": "Cu soldul după fiecare plată. Cheltuielile zilnice nu sunt incluse. În aceeași zi, banii ies înainte să intre.",
   "{0} may fall below zero on {1}": "{0} poate scădea sub zero pe {1}",
-  "Balance after": "Sold după"
+  "Balance after": "Sold după",
+  "Pay all that is owed": "Plătește toată datoria",
+  "The amount is what {0} owes on that day. You confirm it each time.": "Suma este datoria contului {0} din acea zi. O confirmi de fiecare dată.",
+  "all that is owed": "toată datoria"
 }

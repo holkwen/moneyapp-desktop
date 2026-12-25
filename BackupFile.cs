@@ -207,7 +207,7 @@ public static class BackupFile
         if (edit.Rule is { } change)
         {
             foreach (string part in new[] { "categories", "investments", "accounts", "currencies", "recurring" }) if (root[part] is not JsonObject) root[part] = new JsonObject();
-            root["schema"] = 5;
+            root["schema"] = Math.Max(change.After?.Owed == true ? 6 : 5, (int)root["schema"]!);
             var rules = root["recurring"]!.AsObject();
             var item = rules[change.Key] as JsonObject;
             if ((item == null || BrokerRecords.IsDeleted(item) ? null : Rule.Read(item)) != change.Before) throw new InvalidDataException("The recurring payment was changed on another device in the meantime. Press F5 and try again.");
@@ -367,7 +367,7 @@ public static class BackupFile
         using var json = JsonDocument.Parse(plain);
         var root = json.RootElement;
         int schema = root.GetProperty("schema").GetInt32();
-        if (schema is < 1 or > 5) throw new InvalidDataException("This backup was made by a newer version of MoneyApp.");
+        if (schema is < 1 or > 6) throw new InvalidDataException("This backup was made by a newer version of MoneyApp.");
         string currency = root.GetProperty("currency").GetString()!;
         var infos = schema == 1 ? [] : root.GetProperty("categories").EnumerateObject().ToDictionary(c => c.Name, c => CategoryInfo.Read(JsonNode.Parse(c.Value.GetRawText())));
         var book = new CategoryBook(infos, root.GetProperty("entries").EnumerateArray().Select(e =>

@@ -1,13 +1,13 @@
 namespace MoneyAppDesktop;
 
 /// <summary>A payment that is known to come, with the balance of its accounts after it, in their own currencies. Open: it waits for an answer. About: the amount may differ.</summary>
-public sealed record Move(string Id, DateOnly Date, bool Open, bool About, decimal Amount, string Category, string Subcategory, string From, string To, string Note, decimal Out, decimal In)
+public sealed record Move(string Id, DateOnly Date, bool Open, bool About, decimal Amount, string Category, string Subcategory, string From, string To, string Note, decimal Out, decimal In, bool Owed = false)
 {
     public decimal? FromAfter { get; set; }
     public decimal? ToAfter { get; set; }
 }
 
-/// <summary>The lowest balance of an account that pays something. After is empty if it is today's; Below is the first day under zero, unless it is so already.</summary>
+/// <summary>The lowest balance of an account that pays something. After is empty if it is today's; Below is the first day under zero, unless it is so already or the account is one that is paid off regularly, such as a credit card.</summary>
 public sealed record Low(string Account, decimal Now, decimal Lowest, Move? After, bool About, DateOnly? Below);
 
 /// <summary>
@@ -21,12 +21,13 @@ public sealed record Outlook(IReadOnlyList<Move> Moves, IReadOnlyList<Low> Accou
     {
         var until = today.AddDays(days);
         var names = ledger.Categories;
-        var moves = Recurring.Due(ledger, until).Select(p => new Move(p.Id, p.Date > today ? p.Date : today, p.Date <= today, p.Rule.Ask, p.Rule.Amount,
-                names.Show(p.Rule.Category), names.Show(p.Rule.Category, p.Rule.Subcategory), p.Rule.From, p.Rule.To, p.Rule.Note, p.Rule.Amount, p.Rule.Amount))
+        var moves = Recurring.Priced(Recurring.Due(ledger, until), ledger, today).Select(p => new Move(p.Id, p.Date > today ? p.Date : today, p.Date <= today, p.Rule.Ask, p.Rule.Amount,
+                names.Show(p.Rule.Category), names.Show(p.Rule.Category, p.Rule.Subcategory), p.Rule.From, p.Rule.To, p.Rule.Note, p.Rule.Amount, p.Rule.Amount, p.Rule.Owed))
             .Concat(ledger.Entries.Where(t => t.Date > today && t.Date <= until).Select(t => new Move(t.Uid, t.Date, false, false, t.Amount,
                 t.Category, t.Subcategory, t.From, t.To, t.Note, t.FromAmount ?? t.Amount, t.ToAmount ?? t.Amount)))
-            .OrderBy(m => m.Date).ThenBy(m => m.To.Length == 0 ? 0 : m.From.Length > 0 ? 1 : 2).ThenBy(m => m.Id, StringComparer.Ordinal).ToList();
+            .OrderBy(m => m.Date).ThenBy(m => Recurring.Rank(m.From, m.To, m.Owed)).ThenBy(m => m.Id, StringComparer.Ordinal).ToList();
         var start = ledger.Balances(today);
+        var cards = ledger.Rules.Values.Where(r => r.Owed).Select(r => r.To).ToHashSet();
         var accounts = new List<Low>();
         foreach (string account in moves.SelectMany(m => new[] { m.From, m.To }).Where(a => a.Length > 0).Distinct().Order(StringComparer.Ordinal))
         {
@@ -40,7 +41,7 @@ public sealed record Outlook(IReadOnlyList<Move> Moves, IReadOnlyList<Low> Accou
                 if (comes) move.ToAfter = balance; else (move.FromAfter, pays) = (balance, true);
                 about |= move.About;
                 if (balance < low.Lowest) low = low with { Lowest = balance, After = move, About = about };
-                if (now >= 0 && balance < 0) low = low with { Below = low.Below ?? move.Date };
+                if (now >= 0 && balance < 0 && !cards.Contains(account)) low = low with { Below = low.Below ?? move.Date };
             }
             if (pays) accounts.Add(low);
         }

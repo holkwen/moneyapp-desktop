@@ -3,9 +3,9 @@ using System.Text.Json.Nodes;
 
 namespace MoneyAppDesktop;
 
-/// <summary>A recurring payment as in the file, which MoneyApp\FORMAT.md describes. Category and Subcategory are the names used in the file.</summary>
+/// <summary>A recurring payment as in the file, which MoneyApp\FORMAT.md describes. Category and Subcategory are the names used in the file. Owed: it pays all that To owes, so Amount is 0 until Recurring.Priced works it out.</summary>
 public sealed record Rule(DateOnly Start, int Every, string Unit, bool Last, string Shift, DateOnly Since, DateOnly? End, bool Ask, bool Paused,
-    decimal Amount, string Category, string Subcategory, string From, string To, string Note)
+    decimal Amount, string Category, string Subcategory, string From, string To, string Note, bool Owed = false)
 {
     public const string Week = "week", Month = "month", Year = "year", Next = "next", Previous = "previous", Keep = "keep";
     private const string Day = "yyyy-MM-dd";
@@ -18,8 +18,9 @@ public sealed record Rule(DateOnly Start, int Every, string Unit, bool Last, str
         bool Flag(string name) => (bool?)o[name] ?? throw new FormatException($"A recurring payment has no {name}.");
         DateOnly Date(string text) => DateOnly.ParseExact(text, Day, Inv);
         var rule = new Rule(Date(Get("start")), (int?)o["every"] ?? 0, Get("unit"), Flag("last"), Get("shift"), Date(Get("since")), Get("end") is { Length: > 0 } end ? Date(end) : null, Flag("ask"), Flag("paused"),
-            ((long?)o["cents"] ?? 0) / 100m, Get("category"), Get("subcategory"), Get("from"), Get("to"), Get("note"));
-        return rule is { Every: >= 1 and <= 99, Unit: Week or Month or Year, Shift: Next or Previous or Keep, Amount: > 0 } && rule.From.Length + rule.To.Length > 0 ? rule : throw new FormatException("A recurring payment is damaged.");
+            ((long?)o["cents"] ?? 0) / 100m, Get("category"), Get("subcategory"), Get("from"), Get("to"), Get("note"), (bool?)o["owed"] ?? false);
+        bool amount = rule.Owed ? rule is { Amount: 0, Ask: true, From.Length: > 0, To.Length: > 0 } : rule.Amount > 0;
+        return amount && rule is { Every: >= 1 and <= 99, Unit: Week or Month or Year, Shift: Next or Previous or Keep } && rule.From.Length + rule.To.Length > 0 ? rule : throw new FormatException("A recurring payment is damaged.");
     }
 
     /// <summary>Other fields of the object are kept.</summary>
@@ -29,6 +30,7 @@ public sealed record Rule(DateOnly Start, int Every, string Unit, bool Last, str
         foreach (var (name, value) in new[] { ("start", Start.ToString(Day, Inv)), ("unit", Unit), ("shift", Shift), ("since", Since.ToString(Day, Inv)), ("end", End?.ToString(Day, Inv) ?? ""),
             ("category", Category), ("subcategory", Subcategory), ("from", From), ("to", To), ("note", Note) }) o[name] = value;
         (o["every"], o["last"], o["ask"], o["paused"], o["cents"]) = (Every, Last, Ask, Paused, (long)(Amount * 100));
+        if (Owed) o["owed"] = true; else o.Remove("owed");
     }
 
     public bool SameSchedule(Rule other) => (Start, Every, Unit, Last) == (other.Start, other.Every, other.Unit, other.Last);
@@ -98,6 +100,36 @@ public static class Recurring
 
     public static List<Payment> Due(Ledger ledger, DateOnly today) => ledger.Rules.Count == 0 ? [] : Due(ledger.Rules, ledger.Known, today, ledger.Main);
 
+    /// <summary>What leaves an account comes first on a day, then transfers, last of them those that pay what is owed, then income.</summary>
+    public static int Rank(string from, string to, bool owed) => to.Length == 0 ? 0 : from.Length == 0 ? 3 : owed ? 2 : 1;
+
+    private sealed record Known(DateOnly Date, string From, string To, decimal Out, decimal In);
+    private static List<Known> KnownOf(Ledger ledger) => ledger.All.Select(t => new Known(t.Kind == Kind.Opening ? DateOnly.MinValue : t.Date, t.From, t.To, t.FromAmount ?? t.Amount, t.ToAmount ?? t.Amount)).ToList();
+
+    /// <summary>What an account owes at the end of a day, such as a credit card. What was transferred to it since, up to today, is already paid.</summary>
+    private static decimal Owed(string account, DateOnly date, List<Known> known, DateOnly today) => Math.Max(0,
+        known.Where(k => k.From == account && k.Date <= date).Sum(k => k.Out) - known.Where(k => k.To == account && (k.Date <= date || k.From.Length > 0 && k.Date <= today)).Sum(k => k.In));
+
+    public static decimal Owed(Ledger ledger, string account, DateOnly today) => Owed(account, today, KnownOf(ledger), today);
+
+    /// <summary>Due payments with their amounts: those that pay what is owed get it from the entries and the payments before them, and are left out if it is nothing.</summary>
+    public static List<Payment> Priced(List<Payment> payments, Ledger ledger, DateOnly today)
+    {
+        if (!payments.Any(p => p.Rule.Owed)) return payments;
+        var (known, result) = (KnownOf(ledger), new List<Payment>());
+        foreach (var p in payments.OrderBy(p => p.Date).ThenBy(p => Rank(p.Rule.From, p.Rule.To, p.Rule.Owed)))
+        {
+            decimal amount = p.Rule.Owed ? Owed(p.Rule.To, p.Date, known, today) : p.Rule.Amount;
+            if (amount == 0) continue;
+            known.Add(new(p.Date, p.Rule.From, p.Rule.To, amount, amount));
+            result.Add(p with { Rule = p.Rule with { Amount = amount } });
+        }
+        return result;
+    }
+
+    /// <summary>What waits for an answer, with the amounts to offer.</summary>
+    public static List<Payment> ToConfirm(Ledger ledger, DateOnly today) => Priced(Due(ledger, today), ledger, today).Where(p => p.Rule.Ask).ToList();
+
     /// <summary>The next dates after a day.</summary>
     public static List<DateOnly> Next(Rule rule, DateOnly after, string currency, int count = 1) =>
         Payments(rule, currency, after.AddDays(-Spare) is var from && from > rule.Since ? from : rule.Since).Select(p => p.Date).Where(d => d > after).Take(count).ToList();
@@ -115,7 +147,7 @@ public static class Recurring
     /// <summary>A new rule, and whether what was typed is itself an entry. The payments start after that entry.</summary>
     public static (Rule Rule, bool Entry) Plan(Rule typed, bool existing, DateOnly today)
     {
-        bool entry = existing || !typed.Last && typed.Start <= today;
+        bool entry = existing || !typed.Last && !typed.Owed && typed.Start <= today;
         var after = typed.Last ? new DateOnly(typed.Start.Year, typed.Start.Month, 1).AddMonths(1) : typed.Start.AddDays(1);
         return (typed with { Since = !entry ? typed.Start : existing && after < today ? today : after }, entry); // an old entry does not bring back all the months since
     }
@@ -124,6 +156,6 @@ public static class Recurring
     public static string Describe(Rule r)
     {
         var (one, many) = r.Unit switch { Rule.Week => ("Every week", "Every {0} weeks"), Rule.Month => ("Every month", "Every {0} months"), _ => ("Every year", "Every {0} years") };
-        return string.Join(", ", new[] { r.Every == 1 ? L.T(one) : L.F(many, r.Every), r.Last ? L.T("on the last working day") : "", r.End is { } end ? L.F("until {0}", end.ToString("d")) : "" }.Where(x => x.Length > 0));
+        return string.Join(", ", new[] { r.Every == 1 ? L.T(one) : L.F(many, r.Every), r.Last ? L.T("on the last working day") : "", r.Owed ? L.T("all that is owed") : "", r.End is { } end ? L.F("until {0}", end.ToString("d")) : "" }.Where(x => x.Length > 0));
     }
 }

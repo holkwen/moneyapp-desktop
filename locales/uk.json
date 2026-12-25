@@ -618,5 +618,8 @@
   "Not below today's balance": "Не нижче сьогоднішнього залишку",
   "With the balance after each payment. Everyday spending is not included. On the same day, money goes out before it comes in.": "Із залишком після кожного платежу. Щоденні витрати не враховано. Того самого дня гроші спочатку списуються, а потім надходять.",
   "{0} may fall below zero on {1}": "{0}: залишок може впасти нижче нуля {1}",
-  "Balance after": "Залишок після"
+  "Balance after": "Залишок після",
+  "Pay all that is owed": "Сплатити весь борг",
+  "The amount is what {0} owes on that day. You confirm it each time.": "Сума — це борг на рахунку {0} того дня. Ви щоразу її підтверджуєте.",
+  "all that is owed": "весь борг"
 }

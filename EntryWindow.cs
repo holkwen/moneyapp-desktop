@@ -218,11 +218,15 @@ public sealed class EntryWindow : FormWindow
         ShowRepeat();
     }
 
+    /// <summary>A recurring payment of all that is owed has no amount of its own. An entry it starts from does.</summary>
+    private bool NoAmount => _repeat is { Settles: true } && (_isNew || _rule != null);
+
     /// <summary>The dates that follow from the form.</summary>
     private void ShowRepeat()
     {
         if (_repeat == null) return;
-        _repeat.Use(income: _type.SelectedIndex == 1);
+        _repeat.Use(income: _type.SelectedIndex == 1, transfer: _type.SelectedIndex == 2);
+        _amount.Visibility = _amountLabel.Visibility = NoAmount ? Visibility.Collapsed : Visibility.Visible;
         if (!_repeat.On) return;
         if (_a.Length + _b.Length > 0) { _repeat.Hint.Text = L.F("Recurring payments need accounts in {0}", Money.Code); return; }
         var today = DateOnly.FromDateTime(DateTime.Today);
@@ -230,6 +234,7 @@ public sealed class EntryWindow : FormWindow
         var next = Recurring.Next(plan.Rule, today, _ledger.Main, 2);
         int past = _rule != null || plan.Rule.Ask ? 0 : Recurring.Due(new Dictionary<string, Rule> { [""] = plan.Rule }, new HashSet<string>(), today, _ledger.Main).Count;
         _repeat.Hint.Text = $"{Recurring.Describe(plan.Rule)}. {(next.Count > 0 ? L.F("Next: {0}", string.Join("; ", next.Select(d => $"{d:ddd} {d:d}"))) : L.T("No more payments"))}."
+            + (plan.Rule.Owed && _to.SelectedItem is string { Length: > 0 } card ? " " + L.F("The amount is what {0} owes on that day. You confirm it each time.", card) : "")
             + (past > 0 ? " " + L.F("Entries for past dates, added now: {0}", past) : "");
     }
 
@@ -341,13 +346,13 @@ public sealed class EntryWindow : FormWindow
     {
         int type = _type.SelectedIndex;
         string from = type == 1 ? "" : _from.SelectedItem as string ?? "", to = type == 0 ? "" : _to.SelectedItem as string ?? "", category = _category.Text.Trim();
-        var deal = Work();
-        if (deal.Sent is not > 0) return Fail(L.T("Enter an amount, such as 12,50."));
+        var deal = NoAmount ? new(0, 0, 0, null, null) : Work();
+        if (!NoAmount && deal.Sent is not > 0) return Fail(L.T("Enter an amount, such as 12,50."));
         if (_date.SelectedDate is not { } day) return Fail(L.T("Choose a date."));
         if (category.Length == 0) return Fail(L.T("Choose or type a category."));
         if ((type != 1 && from.Length == 0) || (type != 0 && to.Length == 0)) return Fail(L.T("Choose an account."));
         if (from == to) return Fail(L.T("Choose two different accounts."));
-        if (deal.Got is not > 0 && (_gotTyped || deal.Rate != null)) return Fail(L.T("Enter the amount received."));
+        if (!NoAmount && deal.Got is not > 0 && (_gotTyped || deal.Rate != null)) return Fail(L.T("Enter the amount received."));
         if (deal.Value is not { } amount || deal.Got is not { } got) return Fail(L.T("Enter the exchange rate."));
         if (amount * 100 > CurrencyBook.MaxUnits || got * (decimal)Math.Pow(10, _ledger.Rates.Decimals(_b)) > CurrencyBook.MaxUnits) return Fail(L.T("Enter an amount, such as 12,50."));
         Repeat = null;

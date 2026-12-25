@@ -29,7 +29,7 @@ public partial class MainWindow
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or WrongPasswordException) { return 0; }
     }
 
-    private List<Payment> ToConfirm() => _ledger is { } ledger ? Recurring.Due(ledger, Today).Where(p => p.Rule.Ask).ToList() : [];
+    private List<Payment> ToConfirm() => _ledger is { } ledger ? Recurring.ToConfirm(ledger, Today) : [];
 
     private void ShowDue(int added)
     {
@@ -60,7 +60,7 @@ public partial class MainWindow
     private Rule WithEntry(Rule rule, NewEntry shown)
     {
         var e = Data.Categories.ToFile(shown);
-        return rule with { Amount = e.Amount, Category = e.Category, Subcategory = e.Subcategory, From = e.From, To = e.To, Note = e.Note };
+        return rule with { Amount = rule.Owed ? 0 : e.Amount, Category = e.Category, Subcategory = e.Subcategory, From = e.From, To = e.To, Note = e.Note };
     }
 
     private NewEntry Proposal(Rule r, DateOnly date) => new(date, r.Amount, Data.Categories.Show(r.Category), Data.Categories.Show(r.Category, r.Subcategory), r.From, r.To, r.Note);

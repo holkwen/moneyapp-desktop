@@ -41,11 +41,12 @@ Rent, salary, subscriptions or monthly savings need to be entered only once. Cho
 - **How often:** weekly, monthly, yearly, or on the last working day of the month. **Interval** 3 with **Monthly** means every quarter.
 - **On days off:** a payment planned for a weekend moves to the next or the previous working day, or keeps its date. In euros, bank holidays such as Good Friday count as days off, too.
 - **Ask me first:** for amounts that vary, such as electricity. When such a payment is due, a button at the top opens the list, where you confirm it, change the amount, or skip it.
+- **Credit card:** if your card collects its balance from your checking account every month, enter that once as a **Transfer** from the checking account to the card, choose when it **Repeats**, and tick **Pay all that is owed**. The app then works out the amount from the card's balance, warns you if the checking account may not have enough, and lets you confirm the amount when it is due. What you still buy with the card until then is added as you enter it.
 - **Transactions > Recurring…** lists them all, and what comes in the next 31 days. It also shows each account's balance after every payment, and the lowest one, to help you keep enough money on it. On the same day, expenses count before income. Everyday spending is not included, so leave a margin. If an account may fall below zero, a button at the top says so. There you can change, pause or delete them. Past entries stay as they are.
 
 The phone and the PC share the list. Whichever is opened first adds what is due, also what was missed meanwhile, and nothing is added twice. So opening your file can save new entries in it, after a safety copy. Recurring payments work with accounts in your main currency.
 
-Update the app on **all** your devices, including the phone, before you set up the first one: older versions can't open the file after that, and say so.
+Update the app on **all** your devices, including the phone, before you set up the first one, and again before you first use **Pay all that is owed**: older versions can't open the file after that, and say so.
 
 ### Several currencies
 

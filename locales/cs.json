@@ -618,5 +618,8 @@
   "Not below today's balance": "Neklesne pod dnešní zůstatek",
   "With the balance after each payment. Everyday spending is not included. On the same day, money goes out before it comes in.": "Se zůstatkem po každé platbě. Běžné výdaje nejsou zahrnuty. Ve stejný den peníze nejdříve odcházejí a teprve pak přicházejí.",
   "{0} may fall below zero on {1}": "{0} může klesnout pod nulu dne {1}",
-  "Balance after": "Zůstatek poté"
+  "Balance after": "Zůstatek poté",
+  "Pay all that is owed": "Zaplatit celý dluh",
+  "The amount is what {0} owes on that day. You confirm it each time.": "Částka je dluh na účtu {0} v daný den. Pokaždé ji potvrdíte.",
+  "all that is owed": "celý dluh"
 }
