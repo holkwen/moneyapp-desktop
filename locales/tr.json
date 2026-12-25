@@ -591,7 +591,6 @@
   "There are none yet. Rent, salary, subscriptions and savings can be entered once and then added by the app.": "Henüz yok. Kira, maaş, abonelikler ve birikimler bir kez girilir, sonra uygulama ekler.",
   "New recurring payment": "Yeni yinelenen ödeme",
   "Next 31 days": "Sonraki 31 gün",
-  "These do not count in your balances yet.": "Bunlar henüz bakiyelerinize dahil değil.",
   "Does not repeat": "Yinelenmez",
   "Weekly": "Haftalık",
   "Monthly": "Aylık",
@@ -613,5 +612,11 @@
   "New…": "Yeni…",
   "Select a payment in the list first.": "Önce listeden bir ödeme seçin.",
   "Recurring…": "Yinelenen…",
-  "Rent, salary and other payments that repeat": "Kira, maaş ve yinelenen diğer ödemeler"
+  "Rent, salary and other payments that repeat": "Kira, maaş ve yinelenen diğer ödemeler",
+  "Lowest balance in the next 31 days": "Sonraki 31 gündeki en düşük bakiye",
+  "{0}, after {1}": "{0}, şundan sonra: {1}",
+  "Not below today's balance": "Bugünkü bakiyenin altına düşmüyor",
+  "With the balance after each payment. Everyday spending is not included. On the same day, money goes out before it comes in.": "Her ödemeden sonraki bakiyeyle birlikte. Günlük harcamalar dahil değildir. Aynı gün içinde para önce çıkar, sonra girer.",
+  "{0} may fall below zero on {1}": "{0} sıfırın altına düşebilir: {1}",
+  "Balance after": "Sonraki bakiye"
 }

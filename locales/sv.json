@@ -591,7 +591,6 @@
   "There are none yet. Rent, salary, subscriptions and savings can be entered once and then added by the app.": "Det finns inga än. Hyra, lön, prenumerationer och sparande anges en gång och läggs sedan till av appen.",
   "New recurring payment": "Ny återkommande betalning",
   "Next 31 days": "Kommande 31 dagar",
-  "These do not count in your balances yet.": "De räknas inte in i dina saldon än.",
   "Does not repeat": "Upprepas inte",
   "Weekly": "Varje vecka",
   "Monthly": "Varje månad",
@@ -613,5 +612,11 @@
   "New…": "Ny…",
   "Select a payment in the list first.": "Välj först en betalning i listan.",
   "Recurring…": "Återkommande…",
-  "Rent, salary and other payments that repeat": "Hyra, lön och andra betalningar som upprepas"
+  "Rent, salary and other payments that repeat": "Hyra, lön och andra betalningar som upprepas",
+  "Lowest balance in the next 31 days": "Lägsta saldo de kommande 31 dagarna",
+  "{0}, after {1}": "{0}, efter {1}",
+  "Not below today's balance": "Inte under dagens saldo",
+  "With the balance after each payment. Everyday spending is not included. On the same day, money goes out before it comes in.": "Med saldot efter varje betalning. Vardagliga utgifter ingår inte. Samma dag går pengar ut innan de kommer in.",
+  "{0} may fall below zero on {1}": "{0} kan hamna under noll den {1}",
+  "Balance after": "Saldo efter"
 }

@@ -85,11 +85,12 @@ public sealed class RepeatFields
 /// <summary>Lists what has to be confirmed, all recurring payments, and what comes next. Every change is saved at once by the main window.</summary>
 public sealed class RecurringWindow : Window
 {
-    private sealed record Line(string Name, string About, string Schedule, string Next, decimal Amount, string Account, Payment? Payment, string Key);
+    private sealed record Line(string Name, string About, string Schedule, string Next, decimal Amount, string Account, Payment? Payment, string Key, string After = "");
     private readonly MainWindow _main;
     private readonly DataGrid _confirm, _rules, _soon;
     private readonly FrameworkElement _confirmPart;
     private readonly TextBlock _empty;
+    private readonly StackPanel _low = new() { Margin = new(0, 0, 0, 8) };
     private readonly Button _pause;
 
     public RecurringWindow(MainWindow main)
@@ -130,7 +131,7 @@ public sealed class RecurringWindow : Window
 
         _confirm = Grid(Confirm, (L.T("Date"), nameof(Line.Next), 120), (L.T("Category"), nameof(Line.Name), 0), (L.T("Amount"), nameof(Line.Amount), 110), (L.T("Account"), nameof(Line.Account), 0), (L.T("Note"), nameof(Line.About), 0));
         _rules = Grid(Edit, (L.T("Category"), nameof(Line.Name), 0), (L.T("Repeats"), nameof(Line.Schedule), 230), (L.T("Next"), nameof(Line.Next), 120), (L.T("Amount"), nameof(Line.Amount), 100), (L.T("Account"), nameof(Line.Account), 0), (L.T("Note"), nameof(Line.About), 0));
-        _soon = Grid(_ => { }, (L.T("Date"), nameof(Line.Next), 120), (L.T("Category"), nameof(Line.Name), 0), (L.T("Amount"), nameof(Line.Amount), 110), (L.T("Account"), nameof(Line.Account), 0), (L.T("Note"), nameof(Line.About), 0));
+        _soon = Grid(_ => { }, (L.T("Date"), nameof(Line.Next), 120), (L.T("Category"), nameof(Line.Name), 0), (L.T("Amount"), nameof(Line.Amount), 110), (L.T("Account"), nameof(Line.Account), 0), (L.T("Balance after"), nameof(Line.After), 210), (L.T("Note"), nameof(Line.About), 0));
         _confirm.MaxHeight = 160;
         _empty = new TextBlock { Style = Find("Quiet"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Top, Text = L.T("There are none yet. Rent, salary, subscriptions and savings can be entered once and then added by the app.") };
         _pause = Make(L.T("Pause"), () => With(_rules, l => _main.PauseRule(l.Key)));
@@ -138,12 +139,14 @@ public sealed class RecurringWindow : Window
 
         _confirmPart = Card(L.T("To confirm"), _confirm, Make(L.T("Confirm…"), () => With(_confirm, Confirm)), Make(L.T("Skip"), () => With(_confirm, l => _main.SkipPayment(l.Payment!, this))));
         var rules = Card(L.T("Recurring payments"), new Grid { Children = { _rules, _empty } }, Make(L.T("New…"), () => { _main.NewRule(this); Fill(); }), Make(L.T("Edit…"), () => With(_rules, Edit)), _pause, Make(L.T("Delete"), () => With(_rules, l => _main.DeleteRule(l.Key, this))));
-        var note = new TextBlock { Text = L.T("These do not count in your balances yet."), Style = Find("Quiet"), Margin = new(0, 6, 0, 0) };
+        var note = new TextBlock { Text = L.T("With the balance after each payment. Everyday spending is not included. On the same day, money goes out before it comes in."), Style = Find("Quiet"), TextWrapping = TextWrapping.Wrap, Margin = new(0, 6, 0, 0) };
         DockPanel.SetDock(note, Dock.Bottom);
-        var soon = Card(L.T("Next 31 days"), new DockPanel { Children = { note, _soon } });
+        var low = new ScrollViewer { Content = _low, MaxHeight = 110, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        DockPanel.SetDock(low, Dock.Top);
+        var soon = Card(L.T("Next 31 days"), new DockPanel { Children = { note, low, _soon } });
         var close = new Button { Content = L.T("Close"), IsCancel = true, MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new(6) };
         var all = new Grid { Margin = new(10) };
-        foreach (var (part, height) in new (FrameworkElement, GridLength)[] { (_confirmPart, GridLength.Auto), (rules, new(3, GridUnitType.Star)), (soon, new(2, GridUnitType.Star)), (close, GridLength.Auto) })
+        foreach (var (part, height) in new (FrameworkElement, GridLength)[] { (_confirmPart, GridLength.Auto), (rules, new(1, GridUnitType.Star)), (soon, new(1, GridUnitType.Star)), (close, GridLength.Auto) })
         {
             System.Windows.Controls.Grid.SetRow(part, all.RowDefinitions.Count);
             all.RowDefinitions.Add(new() { Height = height });
@@ -183,7 +186,25 @@ public sealed class RecurringWindow : Window
         _rules.SelectedItem = rules.FirstOrDefault(l => l.Key == key);
         _empty.Visibility = rules.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         _rules.Visibility = rules.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        _soon.ItemsSource = Recurring.Upcoming(ledger, today).Select(p => Of(p.Key, p.Rule, p.Date.ToString("d"), p)).ToList();
+        ShowOutlook(ledger, Outlook.Of(ledger, today));
         ShowPause();
+    }
+
+    private void ShowOutlook(Ledger ledger, Outlook outlook)
+    {
+        string In(string account, decimal amount) => Money.In(amount, ledger.Rates.Of(account));
+        string Name(Move m) => string.Join(" / ", new[] { m.Category, m.Subcategory }.Where(x => x.Length > 0));
+        _soon.ItemsSource = outlook.Moves.Select(m => new Line(Name(m), m.Note, "", m.Open ? L.T("To confirm") : m.Date.ToString("d"), m.From.Length > 0 && m.To.Length == 0 ? -m.Amount : m.Amount,
+            m.From.Length > 0 && m.To.Length > 0 ? $"{m.From} → {m.To}" : m.From + m.To, null, "",
+            string.Join(" → ", new[] { m.FromAfter is { } from ? In(m.From, from) : "", m.ToAfter is { } to ? In(m.To, to) : "" }.Where(x => x.Length > 0)))).ToList();
+        _low.Children.Clear();
+        if (outlook.Accounts.Count > 0) _low.Children.Add(new TextBlock { Text = L.T("Lowest balance in the next 31 days"), FontWeight = FontWeights.SemiBold, Margin = new(0, 0, 0, 2) });
+        foreach (var a in outlook.Accounts)
+        {
+            var amount = new System.Windows.Documents.Run((a.About ? "≈ " : "") + In(a.Account, a.Lowest)) { FontWeight = FontWeights.SemiBold };
+            if (a.Lowest < 0) amount.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Viz.Bad");
+            string when = a.After is { } m ? L.F("{0}, after {1}", m.Date.ToString("d"), Name(m)) : L.T("Not below today's balance");
+            _low.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Inlines = { new System.Windows.Documents.Run(a.Account + ": "), amount, new System.Windows.Documents.Run("   ·   " + when) } });
+        }
     }
 }

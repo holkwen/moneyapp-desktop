@@ -98,9 +98,6 @@ public static class Recurring
 
     public static List<Payment> Due(Ledger ledger, DateOnly today) => ledger.Rules.Count == 0 ? [] : Due(ledger.Rules, ledger.Known, today, ledger.Main);
 
-    /// <summary>What comes in the next days.</summary>
-    public static List<Payment> Upcoming(Ledger ledger, DateOnly today, int days = 31) => Due(ledger, today.AddDays(days)).Where(p => p.Date > today).ToList();
-
     /// <summary>The next dates after a day.</summary>
     public static List<DateOnly> Next(Rule rule, DateOnly after, string currency, int count = 1) =>
         Payments(rule, currency, after.AddDays(-Spare) is var from && from > rule.Since ? from : rule.Since).Select(p => p.Date).Where(d => d > after).Take(count).ToList();

@@ -591,7 +591,6 @@
   "There are none yet. Rent, salary, subscriptions and savings can be entered once and then added by the app.": "Zatím žádné nejsou. Nájem, mzdu, předplatné a spoření stačí zadat jednou, pak je přidává aplikace.",
   "New recurring payment": "Nová opakovaná platba",
   "Next 31 days": "Příštích 31 dní",
-  "These do not count in your balances yet.": "Do zůstatků se zatím nepočítají.",
   "Does not repeat": "Neopakuje se",
   "Weekly": "Týdně",
   "Monthly": "Měsíčně",
@@ -613,5 +612,11 @@
   "New…": "Nová…",
   "Select a payment in the list first.": "Nejdřív vyberte platbu v seznamu.",
   "Recurring…": "Opakované…",
-  "Rent, salary and other payments that repeat": "Nájem, mzda a další platby, které se opakují"
+  "Rent, salary and other payments that repeat": "Nájem, mzda a další platby, které se opakují",
+  "Lowest balance in the next 31 days": "Nejnižší zůstatek v příštích 31 dnech",
+  "{0}, after {1}": "{0}, po platbě: {1}",
+  "Not below today's balance": "Neklesne pod dnešní zůstatek",
+  "With the balance after each payment. Everyday spending is not included. On the same day, money goes out before it comes in.": "Se zůstatkem po každé platbě. Běžné výdaje nejsou zahrnuty. Ve stejný den peníze nejdříve odcházejí a teprve pak přicházejí.",
+  "{0} may fall below zero on {1}": "{0} může klesnout pod nulu dne {1}",
+  "Balance after": "Zůstatek poté"
 }

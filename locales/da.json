@@ -591,7 +591,6 @@
   "There are none yet. Rent, salary, subscriptions and savings can be entered once and then added by the app.": "Der er ingen endnu. Husleje, løn, abonnementer og opsparing indtastes én gang og tilføjes derefter af appen.",
   "New recurring payment": "Ny tilbagevendende betaling",
   "Next 31 days": "Næste 31 dage",
-  "These do not count in your balances yet.": "De tæller endnu ikke med i dine saldi.",
   "Does not repeat": "Gentages ikke",
   "Weekly": "Hver uge",
   "Monthly": "Hver måned",
@@ -613,5 +612,11 @@
   "New…": "Ny…",
   "Select a payment in the list first.": "Vælg først en betaling på listen.",
   "Recurring…": "Tilbagevendende…",
-  "Rent, salary and other payments that repeat": "Husleje, løn og andre betalinger, der gentages"
+  "Rent, salary and other payments that repeat": "Husleje, løn og andre betalinger, der gentages",
+  "Lowest balance in the next 31 days": "Laveste saldo i de næste 31 dage",
+  "{0}, after {1}": "{0}, efter {1}",
+  "Not below today's balance": "Ikke under dagens saldo",
+  "With the balance after each payment. Everyday spending is not included. On the same day, money goes out before it comes in.": "Med saldoen efter hver betaling. Daglige udgifter er ikke medregnet. Samme dag går penge ud, før de kommer ind.",
+  "{0} may fall below zero on {1}": "{0} kan komme under nul den {1}",
+  "Balance after": "Saldo efter"
 }

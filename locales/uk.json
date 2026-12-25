@@ -591,7 +591,6 @@
   "There are none yet. Rent, salary, subscriptions and savings can be entered once and then added by the app.": "Їх ще немає. Оренду, зарплату, підписки та заощадження можна ввести один раз, а далі їх додаватиме застосунок.",
   "New recurring payment": "Новий регулярний платіж",
   "Next 31 days": "Наступні 31 день",
-  "These do not count in your balances yet.": "Вони ще не враховані в залишках.",
   "Does not repeat": "Не повторюється",
   "Weekly": "Щотижня",
   "Monthly": "Щомісяця",
@@ -613,5 +612,11 @@
   "New…": "Новий…",
   "Select a payment in the list first.": "Спершу виберіть платіж у списку.",
   "Recurring…": "Регулярні…",
-  "Rent, salary and other payments that repeat": "Оренда, зарплата та інші платежі, що повторюються"
+  "Rent, salary and other payments that repeat": "Оренда, зарплата та інші платежі, що повторюються",
+  "Lowest balance in the next 31 days": "Найнижчий залишок за наступні 31 день",
+  "{0}, after {1}": "{0}, після: {1}",
+  "Not below today's balance": "Не нижче сьогоднішнього залишку",
+  "With the balance after each payment. Everyday spending is not included. On the same day, money goes out before it comes in.": "Із залишком після кожного платежу. Щоденні витрати не враховано. Того самого дня гроші спочатку списуються, а потім надходять.",
+  "{0} may fall below zero on {1}": "{0}: залишок може впасти нижче нуля {1}",
+  "Balance after": "Залишок після"
 }

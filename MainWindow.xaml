@@ -114,6 +114,7 @@
       <ComboBox x:Name="PeriodBox" Width="170" SelectionChanged="OnPeriodChanged"/>
       <TextBlock x:Name="PeriodText" Style="{StaticResource Quiet}" Margin="12,0"/>
       <Button x:Name="DueButton" Click="OnRecurring" Visibility="Collapsed" Margin="0,0,12,0"/>
+      <Button x:Name="LowButton" Click="OnRecurring" Visibility="Collapsed" Margin="0,0,12,0"/>
       <ComboBox x:Name="UiLanguageBox" DockPanel.Dock="Right" Width="125" Margin="8,0,0,0" SelectionChanged="OnUiLanguageChanged" ToolTip="{local:T 'Language'}"/>
       <!-- Top toolbar icons from Lucide (https://lucide.dev, ISC license) -->
       <Button DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Click="OnAbout" Margin="8,0,0,0"

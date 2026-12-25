@@ -591,7 +591,6 @@
   "There are none yet. Rent, salary, subscriptions and savings can be entered once and then added by the app.": "Il n'y en a pas encore. Loyer, salaire, abonnements et épargne peuvent être saisis une fois, puis ajoutés par l'application.",
   "New recurring payment": "Nouveau paiement récurrent",
   "Next 31 days": "31 prochains jours",
-  "These do not count in your balances yet.": "Ils ne comptent pas encore dans vos soldes.",
   "Does not repeat": "Aucune répétition",
   "Weekly": "Chaque semaine",
   "Monthly": "Chaque mois",
@@ -613,5 +612,11 @@
   "New…": "Nouveau…",
   "Select a payment in the list first.": "Sélectionnez d'abord un paiement dans la liste.",
   "Recurring…": "Récurrents…",
-  "Rent, salary and other payments that repeat": "Loyer, salaire et autres paiements qui se répètent"
+  "Rent, salary and other payments that repeat": "Loyer, salaire et autres paiements qui se répètent",
+  "Lowest balance in the next 31 days": "Solde le plus bas des 31 prochains jours",
+  "{0}, after {1}": "{0}, après {1}",
+  "Not below today's balance": "Pas en dessous du solde d'aujourd'hui",
+  "With the balance after each payment. Everyday spending is not included. On the same day, money goes out before it comes in.": "Avec le solde après chaque paiement. Les dépenses courantes ne sont pas comprises. Le même jour, l'argent sort avant d'entrer.",
+  "{0} may fall below zero on {1}": "{0} peut passer sous zéro le {1}",
+  "Balance after": "Solde après"
 }

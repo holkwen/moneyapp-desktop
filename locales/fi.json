@@ -591,7 +591,6 @@
   "There are none yet. Rent, salary, subscriptions and savings can be entered once and then added by the app.": "Niitä ei ole vielä. Vuokra, palkka, tilaukset ja säästöt syötetään kerran, minkä jälkeen sovellus lisää ne.",
   "New recurring payment": "Uusi toistuva maksu",
   "Next 31 days": "Seuraavat 31 päivää",
-  "These do not count in your balances yet.": "Nämä eivät vielä näy saldoissasi.",
   "Does not repeat": "Ei toistu",
   "Weekly": "Viikoittain",
   "Monthly": "Kuukausittain",
@@ -613,5 +612,11 @@
   "New…": "Uusi…",
   "Select a payment in the list first.": "Valitse ensin maksu luettelosta.",
   "Recurring…": "Toistuvat…",
-  "Rent, salary and other payments that repeat": "Vuokra, palkka ja muut toistuvat maksut"
+  "Rent, salary and other payments that repeat": "Vuokra, palkka ja muut toistuvat maksut",
+  "Lowest balance in the next 31 days": "Alin saldo seuraavien 31 päivän aikana",
+  "{0}, after {1}": "{0}, tapahtuman jälkeen: {1}",
+  "Not below today's balance": "Ei alle tämän päivän saldon",
+  "With the balance after each payment. Everyday spending is not included. On the same day, money goes out before it comes in.": "Näyttää saldon jokaisen maksun jälkeen. Päivittäisiä menoja ei ole mukana. Samana päivänä rahaa lähtee ennen kuin sitä tulee.",
+  "{0} may fall below zero on {1}": "{0} voi mennä alle nollan: {1}",
+  "Balance after": "Saldo jälkeen"
 }

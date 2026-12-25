@@ -591,7 +591,6 @@
   "There are none yet. Rent, salary, subscriptions and savings can be entered once and then added by the app.": "Még nincs egy sem. A lakbért, fizetést, előfizetéseket és megtakarítást elég egyszer megadni, utána az alkalmazás adja hozzá.",
   "New recurring payment": "Új ismétlődő fizetés",
   "Next 31 days": "Következő 31 nap",
-  "These do not count in your balances yet.": "Ezek még nem számítanak bele az egyenlegekbe.",
   "Does not repeat": "Nem ismétlődik",
   "Weekly": "Hetente",
   "Monthly": "Havonta",
@@ -613,5 +612,11 @@
   "New…": "Új…",
   "Select a payment in the list first.": "Előbb válasszon egy fizetést a listából.",
   "Recurring…": "Ismétlődő…",
-  "Rent, salary and other payments that repeat": "Lakbér, fizetés és más ismétlődő tételek"
+  "Rent, salary and other payments that repeat": "Lakbér, fizetés és más ismétlődő tételek",
+  "Lowest balance in the next 31 days": "Legalacsonyabb egyenleg a következő 31 napban",
+  "{0}, after {1}": "{0}, ezután: {1}",
+  "Not below today's balance": "Nem megy a mai egyenleg alá",
+  "With the balance after each payment. Everyday spending is not included. On the same day, money goes out before it comes in.": "Az egyenleggel minden fizetés után. A mindennapi kiadások nincsenek benne. Ugyanazon a napon a pénz előbb kimegy, és csak utána érkezik.",
+  "{0} may fall below zero on {1}": "{0} nulla alá kerülhet ekkor: {1}",
+  "Balance after": "Egyenleg utána"
 }

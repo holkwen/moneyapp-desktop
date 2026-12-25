@@ -591,7 +591,6 @@
   "There are none yet. Rent, salary, subscriptions and savings can be entered once and then added by the app.": "Δεν υπάρχουν ακόμη. Ενοίκιο, μισθός, συνδρομές και αποταμίευση καταχωρίζονται μία φορά και μετά τα προσθέτει η εφαρμογή.",
   "New recurring payment": "Νέα επαναλαμβανόμενη πληρωμή",
   "Next 31 days": "Επόμενες 31 ημέρες",
-  "These do not count in your balances yet.": "Δεν υπολογίζονται ακόμη στα υπόλοιπά σας.",
   "Does not repeat": "Χωρίς επανάληψη",
   "Weekly": "Εβδομαδιαία",
   "Monthly": "Μηνιαία",
@@ -613,5 +612,11 @@
   "New…": "Νέα…",
   "Select a payment in the list first.": "Επιλέξτε πρώτα μια πληρωμή από τη λίστα.",
   "Recurring…": "Επαναλαμβανόμενες…",
-  "Rent, salary and other payments that repeat": "Ενοίκιο, μισθός και άλλες πληρωμές που επαναλαμβάνονται"
+  "Rent, salary and other payments that repeat": "Ενοίκιο, μισθός και άλλες πληρωμές που επαναλαμβάνονται",
+  "Lowest balance in the next 31 days": "Χαμηλότερο υπόλοιπο τις επόμενες 31 ημέρες",
+  "{0}, after {1}": "{0}, μετά από: {1}",
+  "Not below today's balance": "Όχι κάτω από το σημερινό υπόλοιπο",
+  "With the balance after each payment. Everyday spending is not included. On the same day, money goes out before it comes in.": "Με το υπόλοιπο μετά από κάθε πληρωμή. Τα καθημερινά έξοδα δεν περιλαμβάνονται. Την ίδια ημέρα, τα χρήματα πρώτα φεύγουν και μετά έρχονται.",
+  "{0} may fall below zero on {1}": "{0}: μπορεί να πέσει κάτω από το μηδέν στις {1}",
+  "Balance after": "Υπόλοιπο μετά"
 }

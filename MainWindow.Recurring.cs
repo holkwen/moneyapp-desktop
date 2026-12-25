@@ -36,6 +36,10 @@ public partial class MainWindow
         int open = ToConfirm().Count;
         DueButton.Visibility = open > 0 ? Visibility.Visible : Visibility.Collapsed;
         DueButton.Content = L.F("Recurring payments to confirm: {0}", open);
+        var low = _ledger is { } ledger && _password != null ? Outlook.Of(ledger, Today).Accounts.Where(a => a.Below != null).OrderBy(a => a.Below).Select(a => L.F("{0} may fall below zero on {1}", a.Account, a.Below!.Value.ToString("d"))).ToList() : [];
+        LowButton.Visibility = low.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        LowButton.Content = new System.Windows.Controls.TextBlock { Text = low.FirstOrDefault() ?? "" }; // as text, an underscore in a name would be an access key
+        LowButton.ToolTip = low.Count > 1 ? string.Join("\n", low) : null;
         if (added > 0) Status.Text = $"{L.F("Recurring entries added: {0}", added)}   ·   {Status.Text}";
     }
 

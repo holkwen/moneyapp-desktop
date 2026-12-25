@@ -90,6 +90,13 @@ try {
   await a.click("Undo"); await settle(a); check("undone", !/Savings/.test(await list(a)), await list(a)); await weekly();
   let t = await list(a); check("list and what comes", /Next 31 days/.test(t) && /Housing Every month · Next: Thu, Oct 1, 2026/.test(t) && !/To confirm/.test(t), t); await a.js("document.querySelector('#toast').className=''"); await a.shot("recur-list");
 
+  // Giro has 7220; until 3 October rent, savings and electricity leave it, and the salary arrives on 30 September
+  check("lowest balance", /Lowest balance in the next 31 days Giro Thu, Sep 24, 2026, after Transfer ≈ €6,940.00/.test(t), t);
+  check("balance after each payment", /Housing Thu, Oct 1, 2026 · Giro: €9,040.00/.test(t) && /Giro: €8,990.00 → Savings: €250.00/.test(t), t); check("no warning while there is enough", !/below zero/.test(await a.text()));
+  await a.click("Add"); await a.click("Expense"); await a.type("#amount", "20000"); await pick(a, "#f-category", "Leisure"); await a.type("#f-date", "2026-09-30"); await a.click("Save"); await settle(a);
+  check("warning, before the salary of that day", /Giro may fall below zero on Wed, Sep 30, 2026/.test(await a.text()), await a.text()); t = await list(a); check("lowest is below zero", /after Leisure ≈ -€13,060.00/.test(t), t); await a.js("document.querySelector('#toast').className=''; document.querySelector('#view').scrollTop = 9999; window.scrollTo(0, 9999)"); await a.shot("recur-outlook");
+  await a.click("Add"); await a.click("Undo"); await settle(a); check("no warning after undo", !/below zero/.test(await a.text()), await a.text());
+
   // a month later
   await on(a, "2026-10-02"); check("added on opening", /Recurring entries added: 7/.test(await toast(a)), await toast(a)); check("reminder", /Recurring payments to confirm: 1/.test(await a.text()));
   check("balance a month later", await money(a) === "€9,070.00", await money(a)); check("savings", await money(a, "Savings") === "€250.00", await money(a, "Savings"));

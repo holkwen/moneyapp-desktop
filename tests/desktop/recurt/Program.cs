@@ -32,9 +32,10 @@ class P {
       lock (asked) asked.Add(string.Join(" ", texts)); PostMessage(ok, 0xF5, 0, 0); Thread.Sleep(300); return false; }, 0); }) { IsBackground = true }.Start();
   static bool Asked(string part) { lock (asked) { bool yes = asked.Any(x => x.Contains(part)); asked.Clear(); return yes; } }
 
+  static long? Cents(decimal? v) => (long?)(v * 100);
   static JsonObject Dump(Ledger l, DateOnly today) => new() {
     ["today"] = today.ToString("yyyy-MM-dd"), ["balances"] = new JsonObject(l.Balances(DateOnly.MaxValue).Select(b => KeyValuePair.Create(b.Key, (JsonNode?)JsonValue.Create(b.Value)))),
-    ["due"] = new JsonArray(Recurring.Due(l, today).Select(p => (JsonNode)$"{p.Id} {p.Date:yyyy-MM-dd}").ToArray()), ["upcoming"] = new JsonArray(Recurring.Upcoming(l, today).Select(p => (JsonNode)$"{p.Id} {p.Date:yyyy-MM-dd}").ToArray()) };
+    ["due"] = new JsonArray(Recurring.Due(l, today).Select(p => (JsonNode)$"{p.Id} {p.Date:yyyy-MM-dd}").ToArray()), ["upcoming"] = new JsonArray(Outlook.Of(l, today).Moves.Select(m => (JsonNode)$"{m.Id} {m.Date:yyyy-MM-dd} {Cents(m.FromAfter)} {Cents(m.ToAfter)}").ToArray()) };
 
   [STAThread] static int Main(string[] a) {
     Console.OutputEncoding = System.Text.Encoding.UTF8; const string pw = "test-password-123"; var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -49,6 +50,14 @@ class P {
       var r = Rule.Read(o); var today = D((string)c["today"]!); string currency = (string)c["currency"]!, name = (string)c["name"]!;
       string due = string.Join(",", Recurring.Due(new Dictionary<string, Rule> { ["a"] = r }, new HashSet<string>(), today, currency).Select(p => $"{p.Planned:yyyy-MM-dd}>{p.Date:yyyy-MM-dd}")), next = string.Join(",", Recurring.Next(r, today, currency, Math.Max(1, c["next"]!.AsArray().Count)).Select(d => d.ToString("yyyy-MM-dd")));
       Check($"dates: {name}", due == string.Join(",", c["due"]!.AsArray().Select(p => $"{p![0]}>{p[1]}")) && next == string.Join(",", c["next"]!.AsArray().Select(x => (string)x!)), $"{due} | {next}"); }
+
+    foreach (var c in JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(a[1])!, "outlook-cases.json")))!.AsArray()) {
+      var today = D((string)c!["today"]!); string S(JsonNode? o, string n) => (string?)o![n] ?? ""; var known = c["deleted"]?.AsArray().Select(x => (string)x!).ToHashSet() ?? [];
+      var list = c["entries"]!.AsArray().Select((e, i) => new Transaction(i, (bool?)e!["opening"] == true ? Kind.Opening : S(e, "from").Length > 0 ? Kind.Expense : Kind.Income, "EUR", (long)e["cents"]! / 100m, "", "", S(e, "date") is { Length: > 0 } d ? D(d) : default, null, S(e, "from"), S(e, "to"), "", "", "") { Uid = S(e, "id") }).ToList();
+      var rules = c["rules"]!.AsObject().ToDictionary(r => r.Key, r => new Rule(D(S(r.Value, "start")), 1, S(r.Value, "unit") is { Length: > 0 } u ? u : Rule.Month, false, Rule.Keep, D(S(r.Value, "start")), null, (bool?)r.Value!["ask"] == true, (bool?)r.Value["paused"] == true, (long)r.Value["cents"]! / 100m, "", "", S(r.Value, "from"), S(r.Value, "to"), ""));
+      var o = Outlook.Of(Ledger.Create(list, 0, rules: rules, known: known), today); string? Day(DateOnly? d) => d?.ToString("yyyy-MM-dd", inv);
+      var moves = new JsonArray(o.Moves.Select(m => (JsonNode)new JsonArray(m.Id, Day(m.Date), Cents(m.FromAfter), Cents(m.ToAfter))).ToArray()); var accounts = new JsonArray(o.Accounts.Select(x => (JsonNode)new JsonArray(x.Account, Cents(x.Now), Cents(x.Lowest), Day(x.After?.Date), x.After?.Id, x.About, Day(x.Below))).ToArray());
+      Check($"outlook: {(string)c["name"]!}", moves.ToJsonString() == c["moves"]!.ToJsonString() && accounts.ToJsonString() == c["accounts"]!.ToJsonString(), $"{moves.ToJsonString()} {accounts.ToJsonString()}"); }
 
     { var t = D("2026-09-20"); var r = new Rule(D("2026-08-01"), 1, Rule.Month, false, Rule.Next, D("2026-08-01"), null, false, false, 900, "x", "", "A", "", ""); var over = r with { End = D("2026-08-31") };
       Check("changed rules count from the right day", Recurring.Revise(over, r, t).Since == t && Recurring.Revise(over, over with { Amount = 1 }, t).Since == r.Since && Recurring.Revise(r, r with { End = D("2026-12-31") }, t).Since == r.Since && Recurring.Revise(r, r with { Start = D("2026-08-10") }, t).Since == t);
@@ -98,6 +107,11 @@ class P {
       tx.SelectedItem = L().Entries.First(t => Recurring.IsFromRule(t.Uid)); Dialog(() => Call("OnEditEntry", null, null), d => { Check("no schedule on an added entry", F<RepeatFields?>(d, "_repeat") == null); Press(d, "Delete"); }); int after = L().Entries.Count; w.Load(box); Check("a deleted one does not come back", L().Entries.Count == after);
       // coming back on another day
       typeof(MainWindow).GetField("_day", Any)!.SetValue(w, now.AddDays(-1)); Call("OnReturn", null, EventArgs.Empty); Check("looks again on a new day", F<DateOnly>(w, "_day") == now);
+      // an entry with a later date that is more than there is
+      var warning = (Button)w.FindName("LowButton"); Check("no warning while there is enough", warning.Visibility != Visibility.Visible);
+      w.Apply([new(null, new(now.AddDays(10), 20000, "Leisure", "", "Giro", "", "Boat"))], "x"); Idle(); Check("warning", warning.Visibility == Visibility.Visible && ((TextBlock)warning.Content).Text.StartsWith("Giro may fall below zero on "), (warning.Content as TextBlock)?.Text);
+      var ahead = new RecurringWindow(w) { ShowActivated = false }; ahead.Show(); Idle(); Shot(ahead, "recur-outlook"); var lines = F<StackPanel>(ahead, "_low").Children.OfType<TextBlock>().Select(x => new System.Windows.Documents.TextRange(x.ContentStart, x.ContentEnd).Text).ToList(); ahead.Close();
+      Check("lowest balance", lines.Count == 2 && lines[1].StartsWith("Giro: ") && lines[1].Contains("-") && lines[1].Contains(", after "), string.Join(" | ", lines));
       File.WriteAllText(Path.Combine(shots, "recurring-pc.json"), Dump(L(), now.AddDays(75)).ToJsonString());
     } catch (Exception x) { Check(x.ToString(), false); }
     Console.WriteLine($"failures {fails}"); w.Close(); return fails; }

@@ -591,7 +591,6 @@
   "There are none yet. Rent, salary, subscriptions and savings can be entered once and then added by the app.": "Er zijn er nog geen. Huur, salaris, abonnementen en sparen voer je één keer in, daarna voegt de app ze toe.",
   "New recurring payment": "Nieuwe terugkerende betaling",
   "Next 31 days": "Komende 31 dagen",
-  "These do not count in your balances yet.": "Deze tellen nog niet mee in je saldo's.",
   "Does not repeat": "Geen herhaling",
   "Weekly": "Wekelijks",
   "Monthly": "Maandelijks",
@@ -613,5 +612,11 @@
   "New…": "Nieuw…",
   "Select a payment in the list first.": "Selecteer eerst een betaling in de lijst.",
   "Recurring…": "Terugkerend…",
-  "Rent, salary and other payments that repeat": "Huur, salaris en andere betalingen die zich herhalen"
+  "Rent, salary and other payments that repeat": "Huur, salaris en andere betalingen die zich herhalen",
+  "Lowest balance in the next 31 days": "Laagste saldo in de komende 31 dagen",
+  "{0}, after {1}": "{0}, na {1}",
+  "Not below today's balance": "Niet onder het saldo van vandaag",
+  "With the balance after each payment. Everyday spending is not included. On the same day, money goes out before it comes in.": "Met het saldo na elke betaling. Dagelijkse uitgaven zijn niet inbegrepen. Op dezelfde dag gaat geld er eerst af voordat er geld bij komt.",
+  "{0} may fall below zero on {1}": "{0} kan onder nul komen op {1}",
+  "Balance after": "Saldo erna"
 }
