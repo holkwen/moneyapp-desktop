@@ -121,11 +121,15 @@ class P
         var tiles = (ItemsControl)w.FindName("Tiles");
         var bars = (ItemsControl)w.FindName("TopCategories");
         bars.ItemsSource = Enumerable.Range(1, 10).Select(i => new BarItem($"Category {i}", "1.234 €", "", new(11 - i, GridUnitType.Star), new(i, GridUnitType.Star))).ToList();
+        // the page gets its size directly, as Windows makes no window larger than the screen, and GitHub's is small
+        var page = (FrameworkElement)w.Content;
+        (page.HorizontalAlignment, page.VerticalAlignment) = (HorizontalAlignment.Left, VerticalAlignment.Top);
+        (w.Width, w.Height) = (w.MinWidth, w.MinHeight);
         foreach (double width in new[] { w.MinWidth, 1320 })
             foreach (var lang in L.Languages)
             {
                 L.Set(lang.Code, save: false);
-                (w.Width, w.Height) = (width, width == 1320 ? 880 : w.MinHeight);
+                (page.Width, page.Height) = (width - 16, (width == 1320 ? 880 : w.MinHeight) - 39); // without the frame
                 var ink = Theme.Get("Ink2");
                 string down = L.F("{0} {1:P1} vs a year earlier", "▼", 0.123);
                 tiles.ItemsSource = new Tile[]
@@ -143,6 +147,8 @@ class P
                 Check($"largest categories in {lang.Code} at {width}", (width == 1320 ? seen.Count == 20 : seen.Count >= 4) && bottom <= bars.ActualHeight + 0.5 && seen.All(t => System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(t) == null), $"{seen.Count / 2} bars, {bottom} of {bars.ActualHeight}");
                 if (a.Length > 0 && lang.Code is "de" or "en" or "el") Shot(w, System.IO.Path.Combine(a[0], $"tiles-{lang.Code}-{width}.png"));
             }
+        (page.Width, page.Height) = (double.NaN, double.NaN);
+        (page.HorizontalAlignment, page.VerticalAlignment) = (HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         (w.Width, w.Height) = (1320, 880);
         L.Set("en", save: false);
         if (a.Length > 0) Shot(w, System.IO.Path.Combine(a[0], "about-button.png"));
