@@ -106,6 +106,7 @@ public partial class MainWindow : Window
         if (sub != null) SubcategoryBox.SelectedItem = sub;
         _busy = was;
         UpdateStatus();
+        ShowDue(0);
         BuildYears();
         RefreshAll();
         RefreshInvestments();
@@ -145,6 +146,7 @@ public partial class MainWindow : Window
     {
         Ledger ledger;
         DateTime fileTime;
+        int added = 0;
         try
         {
             fileTime = File.GetLastWriteTimeUtc(path); // before reading: a later change must count as new
@@ -152,6 +154,7 @@ public partial class MainWindow : Window
             {
                 if (OpenBackup(path) is not { } opened) return false;
                 ledger = opened;
+                added = AddDue(path, ref ledger, ref fileTime);
             }
             else ledger = CsvImporter.Load(path);
         }
@@ -190,6 +193,7 @@ public partial class MainWindow : Window
         _busy = false;
 
         UpdateStatus();
+        ShowDue(added);
         BuildYears();
         RefreshAll();
         RefreshInvestments();

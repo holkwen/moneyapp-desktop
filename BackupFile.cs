@@ -28,7 +28,7 @@ public sealed record NewEntry(DateOnly Date, decimal Amount, string Category, st
         { Uid = t.Uid, N = t.Id, Time = t.TimeText, Opening = t.Kind == Kind.Opening, FromAmount = t.FromAmount, ToAmount = t.ToAmount };
 }
 
-/// <summary>Without Before it adds an entry, without After it deletes one. With Category, Record, Rate or Account it changes only that.</summary>
+/// <summary>Without Before it adds an entry, without After it deletes one. With Category, Record, Rate, Account, Rule or Skip it changes only that.</summary>
 public sealed record Edit(NewEntry? Before, NewEntry? After)
 {
     public CategoryChange? Category { get; init; }
@@ -37,6 +37,12 @@ public sealed record Edit(NewEntry? Before, NewEntry? After)
     public static Edit Of(RecordChange change) => new(null, null) { Record = change };
     public RateChange? Rate { get; init; }
     public AccountChange? Account { get; init; }
+    public RuleChange? Rule { get; init; }
+    public static Edit Of(RuleChange change) => new(null, null) { Rule = change };
+    /// <summary>The id of a recurring payment that will not happen. It is kept like a deleted entry, so no device adds it.</summary>
+    public string? Skip { get; init; }
+    /// <summary>For an added recurring payment: the time of change to save instead of now. Such entries have the category names of the file.</summary>
+    public string? Stamp { get; init; }
 }
 
 /// <summary>Reads the encrypted files made by MoneyApp and saves changes to them. The format is described in MoneyApp\FORMAT.md.</summary>
@@ -102,6 +108,8 @@ public static class BackupFile
             var saved = Read(Decrypt(next, password));
             foreach (var r in edits.Select(e => e.Record).OfType<RecordChange>())
                 if (!BrokerRecords.Same(r.Id == BrokerRecords.PricesId ? saved.Prices : saved.Records.GetValueOrDefault(r.Id), r.After)) throw new InvalidDataException("The new file could not be verified.");
+            foreach (var r in edits.Select(e => e.Rule).OfType<RuleChange>())
+                if (saved.Rules.GetValueOrDefault(r.Key) != r.After) throw new InvalidDataException("The new file could not be verified.");
             if (saved.All.Count != count + edits.Count(e => e.Before == null) - edits.Count(e => e.After == null))
                 throw new InvalidDataException("The new file could not be verified.");
         }
@@ -175,7 +183,7 @@ public static class BackupFile
         if (edit.Rate != null || edit.Account != null)
         {
             foreach (string part in new[] { "categories", "investments", "accounts", "currencies" }) if (root[part] is not JsonObject) root[part] = new JsonObject();
-            root["schema"] = 4;
+            root["schema"] = Math.Max(4, (int)root["schema"]!);
             string name = edit.Rate?.Code ?? edit.Account!.Account;
             var all = root[edit.Rate != null ? "currencies" : "accounts"]!.AsObject();
             var item = all[name] as JsonObject;
@@ -196,13 +204,32 @@ public static class BackupFile
             item["modified"] = time;
             return new(null, null) { Rate = rate with { Before = rate.After, After = rate.Before } };
         }
+        if (edit.Rule is { } change)
+        {
+            foreach (string part in new[] { "categories", "investments", "accounts", "currencies", "recurring" }) if (root[part] is not JsonObject) root[part] = new JsonObject();
+            root["schema"] = 5;
+            var rules = root["recurring"]!.AsObject();
+            var item = rules[change.Key] as JsonObject;
+            if ((item == null || BrokerRecords.IsDeleted(item) ? null : Rule.Read(item)) != change.Before) throw new InvalidDataException("The recurring payment was changed on another device in the meantime. Press F5 and try again.");
+            string time = Stamp((string?)item?["modified"] ?? "");
+            if (item == null || change.After == null) rules[change.Key] = item = [];
+            if (change.After is { } rule) rule.Write(item); else item["deleted"] = true;
+            item["modified"] = time;
+            return Edit.Of(new RuleChange(change.Key, change.After, change.Before));
+        }
         var book = BookOf(root);
         var (entries, deleted) = (root["entries"]!.AsArray(), root["deleted"]!.AsObject());
+        if (edit.Skip is { } skipped)
+        {
+            if (entries.Any(e => (string?)e!["id"] == skipped)) throw new InvalidDataException("The entry was changed on another device in the meantime. Press F5 and try again.");
+            deleted[skipped] = Stamp((string?)deleted[skipped] ?? "");
+            return new(null, null); // cannot be undone: other devices may already know it
+        }
         string uid = edit.Before?.Uid ?? (edit.After!.Uid.Length > 0 ? edit.After.Uid : Guid.NewGuid().ToString());
         var current = entries.FirstOrDefault(e => (string?)e!["id"] == uid) as JsonObject;
         if ((edit.Before == null) != (current == null) || (current != null && Describe(current, book) != edit.Before))
             throw new InvalidDataException("The entry was changed on another device in the meantime. Press F5 and try again.");
-        string stamp = Stamp((string?)current?["modified"] ?? (string?)deleted[uid] ?? "");
+        string stamp = edit.Stamp ?? Stamp((string?)current?["modified"] ?? (string?)deleted[uid] ?? "");
         if (edit.After is not { } after)
         {
             entries.Remove(current);
@@ -340,7 +367,7 @@ public static class BackupFile
         using var json = JsonDocument.Parse(plain);
         var root = json.RootElement;
         int schema = root.GetProperty("schema").GetInt32();
-        if (schema is < 1 or > 4) throw new InvalidDataException("This backup was made by a newer version of MoneyApp.");
+        if (schema is < 1 or > 5) throw new InvalidDataException("This backup was made by a newer version of MoneyApp.");
         string currency = root.GetProperty("currency").GetString()!;
         var infos = schema == 1 ? [] : root.GetProperty("categories").EnumerateObject().ToDictionary(c => c.Name, c => CategoryInfo.Read(JsonNode.Parse(c.Value.GetRawText())));
         var book = new CategoryBook(infos, root.GetProperty("entries").EnumerateArray().Select(e =>
@@ -366,7 +393,13 @@ public static class BackupFile
             foreach (var (id, node) in JsonNode.Parse(root.GetProperty("investments").GetRawText())!.AsObject())
                 if (node is not JsonObject o) throw new FormatException();
                 else if (!BrokerRecords.IsDeleted(o)) records[id] = o;
-        var ledger = Ledger.Create(all, 0, book, records, rates);
+        var rules = new Dictionary<string, Rule>();
+        if (schema >= 5)
+            foreach (var (key, node) in JsonNode.Parse(root.GetProperty("recurring").GetRawText())!.AsObject())
+                if (node is not JsonObject o) throw new FormatException();
+                else if (!BrokerRecords.IsDeleted(o)) rules[key] = Rule.Read(o);
+        var known = all.Select(t => t.Uid).Concat(root.GetProperty("deleted").EnumerateObject().Select(d => d.Name)).ToHashSet();
+        var ledger = Ledger.Create(all, 0, book, records, rates, rules, known);
         BrokerRecords.Read(ledger.Records); // reports damaged ones
         BrokerRecords.ReadPrices(ledger.Prices);
         return ledger;

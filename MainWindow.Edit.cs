@@ -85,7 +85,7 @@ public partial class MainWindow
         if (_path == null || _password == null || OwnedWindows.Count > 0 || !BackupFile.IsBackup(_path)) return;
         try
         {
-            if (File.GetLastWriteTimeUtc(_path) == _fileTime) return;
+            if (File.GetLastWriteTimeUtc(_path) == _fileTime && (_day == Today || _ledger!.Rules.Count == 0)) return; // a new day can bring recurring payments
             BackupFile.Load(_path, _password); // Google Drive may still be writing; then try again next time
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or WrongPasswordException) { return; }
@@ -99,12 +99,14 @@ public partial class MainWindow
         if (!CanEdit()) return;
         for (var date = DateOnly.FromDateTime(DateTime.Today); ;)
         {
-            string account = _ledger!.Entries.Where(t => t.Kind == Kind.Expense && t.Date >= _ledger.Last.AddDays(-90)).GroupBy(t => t.From).MaxBy(g => g.Count())?.Key ?? "";
-            var window = new EntryWindow(this, _ledger, new(date, 0, "", "", account, "", ""), isNew: true);
-            if (window.ShowDialog() != true || !Apply([.. window.Rates, new(null, window.Result)], L.T("Entry added")) || window.Action != EntryAction.SaveAndNew) return;
+            var window = new EntryWindow(this, _ledger!, new(date, 0, "", "", UsualAccount(), "", ""), isNew: true);
+            if (window.ShowDialog() != true || !Apply(EditsOf(window, null), window.Repeat == null ? L.T("Entry added") : L.T("Recurring payment saved")) || window.Action != EntryAction.SaveAndNew) return;
             date = window.Result.Date;
         }
     }
+
+    /// <summary>The account most expenses came from lately.</summary>
+    private string UsualAccount() => _ledger!.Entries.Where(t => t.Kind == Kind.Expense && t.Date >= _ledger.Last.AddDays(-90)).GroupBy(t => t.From).MaxBy(g => g.Count())?.Key ?? "";
 
     private void EditEntry(Transaction entry, NewEntry? proposal = null, string? explanation = null)
     {
@@ -113,7 +115,7 @@ public partial class MainWindow
         var window = new EntryWindow(this, _ledger!, proposal ?? before, isNew: false, explanation);
         if (window.ShowDialog() != true) return;
         if (window.Action == EntryAction.Delete) Apply([new(before, null)], L.T("Entry deleted"));
-        else if (window.Result != before) Apply([.. window.Rates, new(before, window.Result)], L.T("Entry changed"));
+        else if (EditsOf(window, before) is { Count: > 0 } edits && (window.Result != before || window.Repeat != null)) Apply(edits, window.Repeat == null ? L.T("Entry changed") : L.T("Recurring payment saved"));
     }
 
     private void OnTransactionDoubleClick(object sender, MouseButtonEventArgs e) { if (Clicked<Transaction>(e) is { } t) EditEntry(t); }

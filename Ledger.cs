@@ -77,10 +77,17 @@ public sealed class Ledger
     /// <summary>Broker data saved in the file, by id, without deleted records and prices. Empty for files that have none.</summary>
     public IReadOnlyDictionary<string, System.Text.Json.Nodes.JsonObject> Records { get; init; } = new Dictionary<string, System.Text.Json.Nodes.JsonObject>();
 
-    public static Ledger Create(List<Transaction> all, int skipped, CategoryBook? categories = null, Dictionary<string, System.Text.Json.Nodes.JsonObject>? records = null, CurrencyBook? rates = null)
+    /// <summary>Recurring payments, by key, without deleted ones.</summary>
+    public IReadOnlyDictionary<string, Rule> Rules { get; init; } = new Dictionary<string, Rule>();
+    /// <summary>The ids of all entries and of deleted ones. A skipped recurring payment counts as deleted.</summary>
+    public IReadOnlySet<string> Known { get; init; } = new HashSet<string>();
+    public string Main => All.Count > 0 ? All[0].Currency : "";
+
+    public static Ledger Create(List<Transaction> all, int skipped, CategoryBook? categories = null, Dictionary<string, System.Text.Json.Nodes.JsonObject>? records = null, CurrencyBook? rates = null,
+        Dictionary<string, Rule>? rules = null, HashSet<string>? known = null)
     {
         var entries = all.Where(t => t.Kind != Kind.Opening).OrderBy(t => t.When).ThenBy(t => t.Id).ToList();
-        return new Ledger { All = all, Entries = entries, Skipped = skipped, Categories = categories ?? CategoryBook.Empty, Rates = rates ?? CurrencyBook.Empty, Records = records?.Where(r => r.Key != BrokerRecords.PricesId).ToDictionary() ?? [], Prices = records?.GetValueOrDefault(BrokerRecords.PricesId) };
+        return new Ledger { All = all, Entries = entries, Skipped = skipped, Categories = categories ?? CategoryBook.Empty, Rates = rates ?? CurrencyBook.Empty, Rules = rules ?? [], Known = known ?? [], Records = records?.Where(r => r.Key != BrokerRecords.PricesId).ToDictionary() ?? [], Prices = records?.GetValueOrDefault(BrokerRecords.PricesId) };
     }
 
     // a new file has only opening balances

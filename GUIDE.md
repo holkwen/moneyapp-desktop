@@ -34,6 +34,19 @@ The app opens the last file by itself. With **Remember on this PC**, it doesn't 
 - **Language:** the app follows your Windows language automatically (18 European languages supported). Use the language menu in the top-right toolbar to switch anytime.
 - **Version:** the **i** button next to the language menu shows which version you have, and where the program and its settings are.
 
+### Recurring payments
+
+Rent, salary, subscriptions or monthly savings need to be entered only once. Choose **Repeats** in the window for a new entry, or in an entry you already have.
+
+- **How often:** weekly, monthly, yearly, or on the last working day of the month. **Interval** 3 with **Monthly** means every quarter.
+- **On days off:** a payment planned for a weekend moves to the next or the previous working day, or keeps its date. In euros, bank holidays such as Good Friday count as days off, too.
+- **Ask me first:** for amounts that vary, such as electricity. When such a payment is due, a button at the top opens the list, where you confirm it, change the amount, or skip it.
+- **Transactions > Recurring…** lists them all, and what comes in the next 31 days. There you can change, pause or delete them. Past entries stay as they are.
+
+The phone and the PC share the list. Whichever is opened first adds what is due, also what was missed meanwhile, and nothing is added twice. So opening your file can save new entries in it, after a safety copy. Recurring payments work with accounts in your main currency.
+
+Update the app on **all** your devices, including the phone, before you set up the first one: older versions can't open the file after that, and say so.
+
 ### Several currencies
 
 The file has one main currency, which reports and totals use. Each further account can have its own: choose it under **Add…**, or **Other currency…** for anything else, with a short code of your own. Give the exchange rate once; an account keeps its currency.

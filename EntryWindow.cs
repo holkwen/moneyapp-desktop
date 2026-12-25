@@ -98,7 +98,10 @@ public abstract class FormWindow : Window
     }
 }
 
-public enum EntryAction { Save, SaveAndNew, Delete }
+public enum EntryAction { Save, SaveAndNew, Delete, Skip }
+
+/// <summary>What the form is for: an entry, a new recurring payment, an existing one, or one payment that has to be confirmed.</summary>
+public enum EntryUse { Entry, NewRule, Rule, Payment }
 
 /// <summary>Creates or edits one entry. New category names can be typed.</summary>
 public sealed class EntryWindow : FormWindow
@@ -115,6 +118,8 @@ public sealed class EntryWindow : FormWindow
     private readonly (decimal Sent, decimal Got, decimal Value)? _before; // the entry that is being changed
     private readonly string _beforePair = "";
     private string _a = "", _b = "";
+    private readonly RepeatFields? _repeat;
+    private readonly Rule? _rule;
     private bool _gotTyped;
     private bool _filling = true;
 
@@ -122,9 +127,13 @@ public sealed class EntryWindow : FormWindow
     public NewEntry Result { get; private set; }
     /// <summary>The rate the user gave with it, to be saved before the entry.</summary>
     public IReadOnlyList<Edit> Rates { get; private set; } = [];
+    /// <summary>The recurring payment, still without amount, category and accounts, and whether the result is an entry, too.</summary>
+    public (Rule Rule, bool Entry)? Repeat { get; private set; }
 
-    public EntryWindow(Window owner, Ledger ledger, NewEntry start, bool isNew, string? explanation = null) : base(owner, isNew ? L.T("New entry") : L.T("Edit entry"), 500)
+    public EntryWindow(Window owner, Ledger ledger, NewEntry start, bool isNew, string? explanation = null, EntryUse use = EntryUse.Entry, Rule? rule = null) : base(owner,
+        use switch { EntryUse.NewRule => L.T("New recurring payment"), EntryUse.Rule => L.T("Edit recurring payment"), EntryUse.Payment => L.T("Confirm payment"), _ => isNew ? L.T("New entry") : L.T("Edit entry") }, 500)
     {
+        _rule = rule;
         (_ledger, _start, _isNew, Result) = (ledger, start, isNew, start);
         if (explanation != null)
         {
@@ -134,7 +143,7 @@ public sealed class EntryWindow : FormWindow
         }
         Row(L.T("Type"), _type);
         _amountLabel = Row(L.T("Amount"), _amount);
-        Row(L.T("Date"), _date);
+        Row(use == EntryUse.Rule ? L.T("First date") : L.T("Date"), _date);
         Row(L.T("Category"), _category);
         Row(L.T("Subcategory"), _sub);
         _fromLabel = Row(L.T("From"), _from);
@@ -144,11 +153,13 @@ public sealed class EntryWindow : FormWindow
         _worth = Quiet("");
         Row("", _worth);
         Row(L.T("Note"), _note);
+        if (explanation == null && use != EntryUse.Payment && !start.Opening && !Recurring.IsFromRule(start.Uid)) _repeat = new(Row, Quiet(""), rule, preset: use == EntryUse.NewRule);
 
         AddButton(L.T("Cancel"), Dock.Right, null);
         AddButton(L.T("Save"), Dock.Right, (_, _) => Finish(EntryAction.Save)).IsDefault = true;
         if (!isNew) AddButton(L.T("Delete"), Dock.Left, (_, _) => { Action = EntryAction.Delete; DialogResult = true; });
-        else if (explanation == null) AddButton(L.T("Save and add another"), Dock.Right, (_, _) => Finish(EntryAction.SaveAndNew));
+        else if (use == EntryUse.Payment) AddButton(L.T("Skip"), Dock.Left, (_, _) => { Action = EntryAction.Skip; DialogResult = true; });
+        else if (explanation == null && use == EntryUse.Entry) AddButton(L.T("Save and add another"), Dock.Right, (_, _) => Finish(EntryAction.SaveAndNew));
 
         var accounts = ledger.Balances(ledger.Last).Keys.Order().ToList();
         _from.ItemsSource = accounts;
@@ -170,12 +181,14 @@ public sealed class EntryWindow : FormWindow
         _rate.Use(_a, _a == _b ? "" : _b);
         ShowDeal();
         _filling = false;
+        ShowRepeat();
+        if (_repeat != null) _repeat.Changed += ShowRepeat;
 
         _amount.TextChanged += (_, _) => ShowDeal();
         _got.TextChanged += (_, _) => { if (_filling) return; _gotTyped = _got.Text.Trim().Length > 0; if (_gotTyped) ForgetRate(); ShowDeal(); };
         _got.LostKeyboardFocus += (_, _) => { if (!_gotTyped) ShowDeal(); };
         _rate.Changed += () => { if (_rate.Typed) _gotTyped = false; ShowDeal(); };
-        _date.SelectedDateChanged += (_, _) => ShowDeal();
+        _date.SelectedDateChanged += (_, _) => { ShowDeal(); ShowRepeat(); };
         _from.SelectionChanged += (_, _) => AccountsChanged();
         _to.SelectionChanged += (_, _) => AccountsChanged();
         _type.SelectionChanged += (_, _) => { if (!_filling) TypeChanged(); };
@@ -202,6 +215,29 @@ public sealed class EntryWindow : FormWindow
             _rate.Use(_a, _a == _b ? "" : _b);
         }
         ShowDeal();
+        ShowRepeat();
+    }
+
+    /// <summary>The dates that follow from the form.</summary>
+    private void ShowRepeat()
+    {
+        if (_repeat == null) return;
+        _repeat.Use(income: _type.SelectedIndex == 1);
+        if (!_repeat.On) return;
+        if (_a.Length + _b.Length > 0) { _repeat.Hint.Text = L.F("Recurring payments need accounts in {0}", Money.Code); return; }
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        if (ReadRepeat().Plan is not { } plan) { _repeat.Hint.Text = ""; return; }
+        var next = Recurring.Next(plan.Rule, today, _ledger.Main, 2);
+        int past = _rule != null || plan.Rule.Ask ? 0 : Recurring.Due(new Dictionary<string, Rule> { [""] = plan.Rule }, new HashSet<string>(), today, _ledger.Main).Count;
+        _repeat.Hint.Text = $"{Recurring.Describe(plan.Rule)}. {(next.Count > 0 ? L.F("Next: {0}", string.Join("; ", next.Select(d => $"{d:ddd} {d:d}"))) : L.T("No more payments"))}."
+            + (past > 0 ? " " + L.F("Entries for past dates, added now: {0}", past) : "");
+    }
+
+    private ((Rule Rule, bool Entry)? Plan, string Problem) ReadRepeat()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var (typed, problem) = _repeat!.Read(_date.SelectedDate is { } d ? DateOnly.FromDateTime(d) : null, !_isNew, _rule);
+        return typed == null ? (null, problem) : (_rule != null ? (Recurring.Revise(_rule, typed, today), false) : Recurring.Plan(typed, !_isNew, today), "");
     }
 
     private void ForgetRate()
@@ -314,8 +350,16 @@ public sealed class EntryWindow : FormWindow
         if (deal.Got is not > 0 && (_gotTyped || deal.Rate != null)) return Fail(L.T("Enter the amount received."));
         if (deal.Value is not { } amount || deal.Got is not { } got) return Fail(L.T("Enter the exchange rate."));
         if (amount * 100 > CurrencyBook.MaxUnits || got * (decimal)Math.Pow(10, _ledger.Rates.Decimals(_b)) > CurrencyBook.MaxUnits) return Fail(L.T("Enter an amount, such as 12,50."));
+        Repeat = null;
+        if (_repeat is { On: true })
+        {
+            if (_a.Length + _b.Length > 0) return Fail(L.F("Recurring payments need accounts in {0}", Money.Code));
+            var (plan, problem) = ReadRepeat();
+            if (plan == null) return Fail(problem);
+            Repeat = plan;
+        }
         Rates = deal.Note is { } note && _ledger.Rates.RateEdit(note.Code, DateOnly.FromDateTime(day), note.Rate) is { } edit ? [edit] : [];
-        string time = !_isNew ? _start.Time : _start.Amount == 0 && day.Date == DateTime.Today ? DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture) : "";
+        string time = !_isNew ? _start.Time : _start.Amount == 0 && Repeat is not { Entry: false } && day.Date == DateTime.Today ? DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture) : "";
         Result = _start with { Amount = amount, Date = DateOnly.FromDateTime(day), Time = time, Category = category, Subcategory = _sub.Text.Trim(), From = from, To = to, Note = _note.Text.Trim(),
             FromAmount = type != 1 && _a.Length > 0 ? deal.Sent : null, ToAmount = type != 0 && _b.Length > 0 ? got : null };
         return true;

@@ -8,6 +8,7 @@ A Windows app for your household finances: reports, editing, and comparison with
 - **Finds mistakes.** The bank check compares your entries with exports from your bank: missing, entered twice, wrong amount, wrong account.
 - **Investments.** Holdings, dividends, gains from your brokers' exports, and optional live price updates from your own API keys.
 - **Several currencies.** Accounts in other currencies, cryptocurrencies or anything else you count, with transfers between them. Exchange rates are only what you type in.
+- **Recurring payments** such as rent and salary, added when they are due, also on the last working day of the month.
 - **18 languages.** Automatically matches Windows (English, German, French, Spanish, Italian, Portuguese, Dutch, Polish, Ukrainian, Czech, Swedish, Danish, Norwegian, Finnish, Romanian, Hungarian, Greek, Turkish) and can be switched anytime from the toolbar.
 - **Windows Hello**, if you like, before your data is opened.
 - **Questions in plain language**, if you like, answered by a language model on your own PC ([LM Studio](https://lmstudio.ai) or [Strata](https://github.com/Niko1221/Strata)). Nothing is sent anywhere else.
@@ -25,7 +26,7 @@ This is a hobby project, shared as it is, without any guarantee. It isn't a bank
 | Banks and cards | CSV exports of any bank. The app guesses what the columns mean, shows you the result to check, and remembers it. Save an Excel file as CSV first. |
 | Brokers | CSV transaction exports, if you have a rule for the broker; see [below](#adding-a-broker) |
 
-Exports are only read, never changed. Every change to your own file is saved at once, after a safety copy in `%LOCALAPPDATA%\MoneyAppDesktop\copies`.
+Exports are only read, never changed. Recurring payments that are due are added to your file when you open it. Every change to your own file is saved at once, after a safety copy in `%LOCALAPPDATA%\MoneyAppDesktop\copies`.
 
 ## When it uses the internet
 
@@ -48,6 +49,7 @@ dotnet publish MoneyAppDesktop.csproj -c Release -r win-x64 --self-contained fal
 |---|---|
 | `Ledger.cs`, `CategoryBook.cs` | entries, totals, and what a category counts as: the group chosen for it decides, never its name |
 | `BackupFile.cs`, `NewFile.cs`, `Hello.cs` | the encrypted file, a new one, the saved password. The format is described in the phone app's [FORMAT.md](https://github.com/holkwen/moneyapp/blob/main/FORMAT.md). |
+| `Recurring.cs`, `RecurringWindow.cs` | recurring payments: their dates, what is due, and the window for them |
 | `BankRule.cs` | how to read one bank's export: the rule, saved as JSON, and the code that follows it |
 | `BankGuess.cs`, `BankRuleWindow.cs`, `BankRuleHelp.cs` | guessing the columns of an unknown file, the window to correct them, help from the language model |
 | `BankCheck.cs`, `AddMissing.cs` | comparison with the bank |

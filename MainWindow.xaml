@@ -113,6 +113,7 @@
       <TextBlock Text="{local:T 'Period'}" Style="{StaticResource Quiet}" Margin="0,0,8,0"/>
       <ComboBox x:Name="PeriodBox" Width="170" SelectionChanged="OnPeriodChanged"/>
       <TextBlock x:Name="PeriodText" Style="{StaticResource Quiet}" Margin="12,0"/>
+      <Button x:Name="DueButton" Click="OnRecurring" Visibility="Collapsed" Margin="0,0,12,0"/>
       <ComboBox x:Name="UiLanguageBox" DockPanel.Dock="Right" Width="125" Margin="8,0,0,0" SelectionChanged="OnUiLanguageChanged" ToolTip="{local:T 'Language'}"/>
       <!-- Top toolbar icons from Lucide (https://lucide.dev, ISC license) -->
       <Button DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Click="OnAbout" Margin="8,0,0,0"
@@ -234,6 +235,7 @@
               <Button Content="{local:T 'Clear filters'}" Click="OnClearFilters" Margin="0,0,8,4"/>
               <Button Content="{local:T 'Edit…'}" Click="OnEditEntry" Margin="0,0,8,4" ToolTip="{local:T 'Edit the selected entry (double-click or Enter)'}"/>
               <Button Content="{local:T 'Delete'}" Click="OnDeleteEntries" Margin="0,0,8,4" ToolTip="{local:T 'Delete the selected entries (Del)'}"/>
+              <Button Content="{local:T 'Recurring…'}" Click="OnRecurring" Margin="0,0,8,4" ToolTip="{local:T 'Rent, salary and other payments that repeat'}"/>
               <Button Content="{local:T 'Export CSV…'}" Click="OnExport" Margin="0,0,0,4" ToolTip="{local:T 'Save the rows shown below'}"/>
             </WrapPanel>
             <TextBlock x:Name="FilterSummary" DockPanel.Dock="Top" Style="{StaticResource Quiet}" Margin="0,0,0,8"/>

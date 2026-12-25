@@ -41,7 +41,7 @@ report("test-key", await run("C:/Program Files/Git/usr/bin/openssl.exe", ["req",
 cpSync(phone, out + "/appcopy", { recursive: true, filter: f => !/[\\/]\.git([\\/]|$)/.test(f) });
 // The phone app in a real browser, next to the tests of the desktop app. Those at the end wait for a file that one of these makes.
 const needs = { "cat-ui": "catt", "income-ui": "rect" }, made = { catt: Promise.withResolvers(), rect: Promise.withResolvers() };
-const queue = ["sync-ui", "start-ui", "ui", "upd-ui", "tabs-ui", "currency-ui", "i18n-ui", "cat-ui", "income-ui"]; // two browsers at a time, more make the waiting times unreliable
+const queue = ["sync-ui", "start-ui", "ui", "upd-ui", "tabs-ui", "currency-ui", "recur-ui", "i18n-ui", "cat-ui", "income-ui"]; // two browsers at a time, more make the waiting times unreliable
 const phoneTest = async n => { await made[needs[n]]?.promise; report(n, await run(process.execPath, [`${here}/phone/${n}.mjs`, csv, out])); };
 const worker = async () => { for (let n; (n = queue.shift());) await phoneTest(n); };
 const browsers = Promise.all([worker(), worker()]);
@@ -51,7 +51,7 @@ const desktop = (n, ...args) => { const settings = join(out, "settings-" + n); c
 const old = [data + "/old-export.txt", data + "/encrypted.db.txt"];
 const jobs = {
   catt: [files.c + ".moneyapp", shots], rect: [files.r + ".moneyapp", shots, ...brokers, csv], // first, as the phone's tests wait for them
-  harness: [csv, ...old, shots, files.money + ".moneyapp", password, data + "/expected.json"], newt: [shots], curt: [shots], guidet: [shots + "/usd.moneyapp", password, shots, dollars + "/Musterbank_2025.csv", dollars + "/Musterbank_2026.csv"], loct: [shots],
+  harness: [csv, ...old, shots, files.money + ".moneyapp", password, data + "/expected.json"], newt: [shots], curt: [shots], recurt: [shots, phone + "/recurring-cases.json"], guidet: [shots + "/usd.moneyapp", password, shots, dollars + "/Musterbank_2025.csv", dollars + "/Musterbank_2026.csv"], loct: [shots],
   bankt: [csv, shots, ...banks], editt: [files.e + ".moneyapp", shots, ...banks], invt: [csv, shots, ...brokers, ...banks],
   hellot: [files.h + ".moneyapp", shots], pricet: ["fake", shots, csv, ...brokers], askt: [shots, csv, blue], visat: [csv, shots, files.v + ".moneyapp", blue, red, String(expected.cardEnd), ...banks], tradet: [shots, csv, ...brokers], rulet: [csv, shots, banks[0]],
 };
@@ -64,7 +64,8 @@ const same = async (name, file) => { const dump = `${out}/${name}.json`, d = awa
 report("new-file", await run(process.execPath, [here + "/phone/new-file.mjs", shots + "/new-for-phone.moneyapp", here + "/../NewFile.cs"]));
 report("currency-file", await run(process.execPath, [here + "/phone/currency-file.mjs", shots + "/currencies.moneyapp", shots + "/currencies.json", shots + "/currencies-phone.moneyapp"]));
 report("currency-back", await desktop("curt", "read", shots + "/currencies-phone.moneyapp"));
-await Promise.all([browsers, same("parity", shots + "/r.moneyapp.records"), phoneTest("rec-ui")]);
+const recurring = async () => { await browsers; report("recurring-file", await run(process.execPath, [here + "/phone/recurring-file.mjs", shots + "/recurring-pc.moneyapp", shots + "/recurring-pc.json", shots + "/recurring-phone.moneyapp", shots + "/recurring-phone.json"])); report("recurring-back", await desktop("recurt", "read", shots + "/recurring-phone.moneyapp", shots + "/recurring-phone.json")); };
+await Promise.all([browsers, recurring(), same("parity", shots + "/r.moneyapp.records"), phoneTest("rec-ui")]);
 const back = shots + "/r-phone.moneyapp"; // trades entered on the phone
 if (existsSync(back)) { await same("parity-phone", back); copyFileSync(back, shots + "/r-phone2.moneyapp"); report("phone-trades", await desktop("rect", "phone", shots + "/r-phone2.moneyapp")); } else { failed++; console.log("FAIL the phone saved no file"); }
 console.log(failed ? `${failed} failed, see ${out}` : "everything passed");
