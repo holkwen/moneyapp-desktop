@@ -13,7 +13,7 @@ let server = spawn(process.execPath, [APP + "/serve.mjs", "8125"], { stdio: "ign
 const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--remote-debugging-port=9335", "--user-data-dir=" + profile.replaceAll("/", "\\"), "--no-first-run", "--lang=de-DE", "about:blank"], { stdio: "ignore" });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const stop = code => { server.kill(); edge.kill(); process.exit(code); };
-setTimeout(() => { console.log("TIMEOUT"); stop(1); }, 40000 * SLOW);
+setTimeout(() => { console.log("TIMEOUT"); stop(1); }, 60000 * SLOW);
 let fails = 0;
 const check = (n, ok, info = "") => { if (!ok) fails++; console.log(ok ? "ok  " : "FAIL", n, ok ? "" : info); };
 let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); try { ver = await (await fetch("http://127.0.0.1:9335/json/version")).json(); } catch {} }
@@ -49,8 +49,13 @@ try {
   const a = await device(false); await a.go(); await a.file("Import AndroMoney CSV", csv); check("no update offered on first visit", !/new version/.test(await a.text()));
   await a.js("navigator.serviceWorker.ready.then(() => true)"); await a.go(); await a.click("Add"); await a.type("#amount", "9"); release(101); await a.js("document.dispatchEvent(new Event('visibilitychange'))"); for (let i = 0; i < 50 && !await a.js("caches.keys().then(k => k.includes('money-101') && !k.some(x => x !== 'money-101' && x.startsWith('money-')))"); i++) await sleep(200); await sleep(500);
   check("half-typed entry survives an update", (await a.js("document.querySelector('#amount').value")) === "9");
-  await a.click("Backup"); check("update offered", /new version of the app is ready/.test(await a.text())); await a.shot("1-update");
-  await a.click("A new version"); await sleep(1500); check("data kept after update", (await a.click("Accounts"), await a.text()).includes(total));
+  for (const tab of ["Add", "History", "Reports", "Accounts", "Backup"]) { await a.click(tab); check("update offered under " + tab, /new version of the app is ready/.test(await a.text())); if (tab === "Accounts") await a.shot("1-update"); }
+  check("notice fits above the tabs", await a.js("(() => { const u = document.querySelector('#update').getBoundingClientRect(), n = document.querySelector('#nav').getBoundingClientRect(); return u.height >= 40 && u.height < 80 && Math.abs(u.bottom - n.top) < 1 && n.bottom <= innerHeight; })()"));
+  const page = () => a.js("document.querySelector('#nav [aria-current=page]')?.innerText.replace(/\\d.*/s, '').trim()");
+  await a.type("#start-page", "accounts"); await sleep(400); await a.shot("2-start-page");
+  await a.click("A new version"); await sleep(1500); check("no empty strip without an update", await a.js("document.querySelector('#update').offsetHeight") === 0); check("starts with the chosen page", await page() === "Accounts", await page()); check("reminders show on the start page", /not backed up/.test(await a.text())); await a.shot("3-start-accounts");
+  await a.click("Backup"); await a.type("#start-page", "history"); await sleep(400); await a.go(); check("starts with the history", await page() === "History" && /not backed up/.test(await a.text()), await page()); await a.click("Backup"); await a.type("#start-page", "reports"); await sleep(400); await a.go(); check("starts with the reports", await page() === "Reports" && /not backed up/.test(await a.text()), await page()); await a.click("Backup"); await a.type("#start-page", "add"); await sleep(400); await a.go(); check("starts with Add again", await page() === "Add", await page());
+  check("data kept after update", (await a.click("Accounts"), await a.text()).includes(total));
   await a.click("Backup"); check("offer gone", !/new version/.test(await a.text())); await a.click("About and privacy"); await sleep(400); check("new version runs", /Version: money-101/.test(await a.text()), await a.text());
   release(102); await a.go(); for (let i = 0; i < 50 && !await a.js("caches.keys().then(k => k.includes('money-102') && !k.includes('money-101'))"); i++) await sleep(200); await sleep(500); await a.go(); await a.click("Backup"); await a.click("About and privacy"); await sleep(400); check("reopening once is enough", /Version: money-102$/m.test(await a.text()), await a.text());
   check("no script errors", problems.length === 0, problems.join("\n"));
