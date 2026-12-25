@@ -622,6 +622,6 @@
   "Pay all that is owed": "Zaplatit celý dluh",
   "The amount is what {0} owes on that day. You confirm it each time.": "Částka je dluh na účtu {0} v daný den. Pokaždé ji potvrdíte.",
   "all that is owed": "celý dluh",
-  "Expected at month end": "Očekáváno na konci měsíce",
+  "Expected": "Očekáváno",
   "Known payments only, without everyday spending": "Jen známé platby, bez každodenních výdajů"
 }

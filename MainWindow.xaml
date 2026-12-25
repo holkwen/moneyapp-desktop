@@ -91,7 +91,7 @@
       </Border>
     </DataTemplate>
     <DataTemplate x:Key="BarRow">
-      <Button Click="OnBarClick" Tag="{Binding Name}" Background="Transparent" BorderThickness="0" Padding="4,3"
+      <Button Click="OnBarClick" Tag="{Binding Name}" Background="Transparent" BorderThickness="0" Padding="4,1" MinHeight="0"
               HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ToolTip="{Binding Tip}" Cursor="Hand">
         <Grid>
           <Grid.ColumnDefinitions>
@@ -197,9 +197,9 @@
           <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Card}">
             <DockPanel>
               <TextBlock DockPanel.Dock="Top" Text="{local:T 'Largest expense categories'}" Style="{StaticResource Heading}" Margin="0,0,0,6"/>
-              <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <ItemsControl x:Name="TopCategories" ItemTemplate="{StaticResource BarRow}" Focusable="False"/>
-              </ScrollViewer>
+              <ItemsControl x:Name="TopCategories" ItemTemplate="{StaticResource BarRow}" Focusable="False">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><local:BarPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
             </DockPanel>
           </Border>
           <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource Card}">

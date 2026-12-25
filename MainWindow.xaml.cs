@@ -22,6 +22,37 @@ public sealed class TilePanel : System.Windows.Controls.Primitives.UniformGrid
         return base.MeasureOverride(available);
     }
 }
+/// <summary>Rows that move closer together to fit. In a very low window, the last ones are left out.</summary>
+public sealed class BarPanel : Panel
+{
+    private const double Gap = 4;
+    private double _row;
+
+    protected override Size MeasureOverride(Size available)
+    {
+        double width = 0;
+        _row = 0;
+        foreach (UIElement child in InternalChildren)
+        {
+            child.Measure(new(available.Width, double.PositiveInfinity));
+            (width, _row) = (Math.Max(width, child.DesiredSize.Width), Math.Max(_row, child.DesiredSize.Height));
+        }
+        return new(width, Math.Min(available.Height, InternalChildren.Count * (_row + Gap)));
+    }
+
+    protected override Size ArrangeOverride(Size size)
+    {
+        if (_row == 0) return size;
+        int shown = Math.Min(InternalChildren.Count, (int)(size.Height / _row));
+        double height = shown == 0 ? 0 : Math.Min(_row + Gap, size.Height / shown);
+        for (int i = 0; i < InternalChildren.Count; i++)
+        {
+            InternalChildren[i].Visibility = i < shown ? Visibility.Visible : Visibility.Hidden;
+            InternalChildren[i].Arrange(new(0, i < shown ? i * height : 0, size.Width, Math.Max(height, _row)));
+        }
+        return size;
+    }
+}
 public sealed record BarItem(string Name, string Value, string Tip, GridLength Fill, GridLength Rest);
 public sealed record AccountRow(string Name, decimal Balance, decimal Change)
 {
@@ -359,7 +390,7 @@ public partial class MainWindow : Window
         var now = ledger.Balances(Today);
         decimal total = outlook.Expected.Sum(a => ledger.Rates.Worth(a.Key, a.Value, DateOnly.MaxValue));
         var changed = outlook.Expected.Where(a => a.Value != now.GetValueOrDefault(a.Key)).OrderBy(a => a.Key, StringComparer.CurrentCulture).Select(a => $"{a.Key}: ≈ {Money.In(a.Value, ledger.Rates.Of(a.Key))}");
-        return new(L.T("Expected at month end"), "≈ " + Money.Whole(total), L.F("on {0:d}", outlook.End), Theme.Get("Ink2"), string.Join("\n", changed.Prepend(L.T("Known payments only, without everyday spending"))));
+        return new(L.T("Expected"), "≈ " + Money.Whole(total), L.F("on {0:d}", outlook.End), Theme.Get("Ink2"), string.Join("\n", changed.Prepend(L.T("Known payments only, without everyday spending"))));
     }
 
     private void BuildAccounts(Ledger ledger, Period period)

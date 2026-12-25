@@ -622,6 +622,6 @@
   "Pay all that is owed": "Πληρωμή όλης της οφειλής",
   "The amount is what {0} owes on that day. You confirm it each time.": "Το ποσό είναι η οφειλή του λογαριασμού {0} εκείνη την ημέρα. Το επιβεβαιώνετε κάθε φορά.",
   "all that is owed": "όλη η οφειλή",
-  "Expected at month end": "Αναμενόμενο στο τέλος του μήνα",
+  "Expected": "Αναμενόμενο",
   "Known payments only, without everyday spending": "Μόνο γνωστές πληρωμές, χωρίς τα καθημερινά έξοδα"
 }

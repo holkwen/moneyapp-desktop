@@ -622,6 +622,6 @@
   "Pay all that is owed": "Payer tout ce qui est dû",
   "The amount is what {0} owes on that day. You confirm it each time.": "Le montant est ce que {0} doit ce jour-là. Vous le confirmez chaque fois.",
   "all that is owed": "tout ce qui est dû",
-  "Expected at month end": "Prévu en fin de mois",
+  "Expected": "Prévu",
   "Known payments only, without everyday spending": "Paiements connus seulement, sans les dépenses courantes"
 }

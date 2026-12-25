@@ -622,6 +622,6 @@
   "Pay all that is owed": "Betal hele gjelden",
   "The amount is what {0} owes on that day. You confirm it each time.": "Beløpet er gjelden på {0} den dagen. Du bekrefter det hver gang.",
   "all that is owed": "hele gjelden",
-  "Expected at month end": "Forventet ved månedens slutt",
+  "Expected": "Forventet",
   "Known payments only, without everyday spending": "Bare kjente betalinger, uten daglige utgifter"
 }
