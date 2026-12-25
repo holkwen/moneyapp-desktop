@@ -116,7 +116,7 @@ try {
   check("entries behind a bar", /entries/.test(await c.text()) && /^2025 Essen und Trinken/.test(await c.js("document.querySelector('input.search').value")), await c.text()); await c.click("Reports"); check("report keeps its place", /^2025$/m.test(await c.text()));
   await c.js("document.querySelectorAll('.columns button')[2].click()"); await sleep(200); check("tap opens a month", /2025/.test(await c.js("document.querySelector('.stepper b').innerText")) && /last 12 months/.test(await c.text()));
   // correcting a balance, then undoing it
-  const bal = n => c.js(`[...document.querySelectorAll('#view button.row')].find(b=>b.innerText.startsWith('${n}')).children[1].innerText.replace(/[^0-9−-]/g,'')`), month = () => c.js("[...document.querySelectorAll('#view .card')][1].innerText");
+  const bal = n => c.js(`[...document.querySelectorAll('#view button.row')].find(b=>b.innerText.startsWith('${n}')).querySelector('.num').innerText.replace(/[^0-9−-]/g,'')`), month = () => c.js("[...document.querySelectorAll('#view .card')].find(c => c.innerText.startsWith('This month')).innerText");
   await c.click("Accounts"); const was = await bal("Girokonto"), visa = await bal("Blaue Karte"), m0 = await month(); await c.shot("15-accounts");
   await c.click("Girokonto"); await c.type("#real-balance", "abc"); await c.click("Correct balance"); check("bad balance refused", /Enter the balance/.test(await c.text()));
   await c.type("#real-balance", "2.345,67"); check("preview of the correction", /Will be corrected by −/.test(await c.text()), await c.text()); await c.shot("16-correct");

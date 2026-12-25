@@ -623,5 +623,6 @@
   "The amount is what {0} owes on that day. You confirm it each time.": "Az összeg a(z) {0} számla aznapi tartozása. Minden alkalommal meg kell erősíteni.",
   "all that is owed": "a teljes tartozás",
   "Expected": "Várható",
+  "Settings": "Beállítások",
   "Known payments only, without everyday spending": "Csak az ismert fizetések, a mindennapi kiadások nélkül"
 }

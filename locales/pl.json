@@ -623,5 +623,6 @@
   "The amount is what {0} owes on that day. You confirm it each time.": "Kwota to zadłużenie konta {0} w tym dniu. Potwierdzasz ją za każdym razem.",
   "all that is owed": "całe zadłużenie",
   "Expected": "Przewidywane",
+  "Settings": "Ustawienia",
   "Known payments only, without everyday spending": "Tylko znane płatności, bez codziennych wydatków"
 }

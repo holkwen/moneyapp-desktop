@@ -117,8 +117,27 @@ class P
             if (a.Length > 0) Shot(about, System.IO.Path.Combine(a[0], $"about-{lang.Code}.png"));
             about.Close();
         }
-        // eight tiles are the most there are; nothing in them may be cut off, also in the smallest window
-        var tiles = (ItemsControl)w.FindName("Tiles");
+        // the settings menu
+        var (menu, choice) = ((System.Windows.Controls.Primitives.Popup)w.FindName("SettingsPopup"), (ComboBox)w.FindName("UiLanguageBox"));
+        ((System.Windows.Controls.Primitives.ToggleButton)w.FindName("SettingsButton")).IsChecked = true;
+        Idle();
+        Check("settings menu opens", menu.IsOpen && choice.IsVisible && choice.Items.Count == L.Languages.Count() + 1, choice.Items.Count);
+        if (a.Length > 0)
+        {
+            var face = (FrameworkElement)menu.Child;
+            var picture = new System.Windows.Media.Imaging.RenderTargetBitmap((int)face.ActualWidth + 16, (int)face.ActualHeight + 16, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            picture.Render(face);
+            var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(picture));
+            using var stream = System.IO.File.Create(System.IO.Path.Combine(a[0], "settings-menu.png"));
+            png.Save(stream);
+        }
+        menu.IsOpen = false;
+        Idle();
+        Check("settings menu closes", ((System.Windows.Controls.Primitives.ToggleButton)w.FindName("SettingsButton")).IsChecked == false);
+        Check("page does not inherit the tab's bold type", ((ItemsControl)w.FindName("TopCategories")).FontWeight == FontWeights.Normal);
+        // eight figures are the most there are; nothing in them may be cut off, also in the smallest window
+        var (hero, tiles) = ((ItemsControl)w.FindName("HeroTiles"), (ItemsControl)w.FindName("Tiles"));
         var bars = (ItemsControl)w.FindName("TopCategories");
         bars.ItemsSource = Enumerable.Range(1, 10).Select(i => new BarItem($"Category {i}", "1.234 €", "", new(11 - i, GridUnitType.Star), new(i, GridUnitType.Star))).ToList();
         // the page gets its size directly, as Windows makes no window larger than the screen, and GitHub's is small
@@ -132,16 +151,20 @@ class P
                 (page.Width, page.Height) = (width - 16, (width == 1320 ? 880 : w.MinHeight) - 39); // without the frame
                 var ink = Theme.Get("Ink2");
                 string down = L.F("{0} {1:P1} vs a year earlier", "▼", 0.123);
-                tiles.ItemsSource = new Tile[]
+                hero.ItemsSource = new Tile[]
                 {
                     new(L.T("Total wealth"), "123.456 €", L.T("securities at cost, no prices yet"), ink), new(L.T("Total balance"), "-123.456 €", L.F("on {0:d}", DateTime.Today), ink),
-                    new(L.T("Expected"), "≈ -123.456 €", L.F("on {0:d}", DateTime.Today), ink), new(L.T("Income"), "123.456 €", down, ink),
+                    new(L.T("Expected"), "≈ -123.456 €", L.F("on {0:d}", DateTime.Today), ink),
+                };
+                tiles.ItemsSource = new Tile[]
+                {
+                    new(L.T("Income"), "123.456 €", down, ink),
                     new(L.T("Expenses"), "123.456 €", L.T("No earlier year to compare"), ink), new(L.T("Saved"), "-123.456 €", L.F("{0:P1} of income", 0.234), ink),
                     new(L.T("Invested"), "123.456 €", L.T("part of what you saved"), ink), new(L.T("Average spent per day"), "1.234,56 €", L.F("after {0} refunds", "1.234 €"), ink),
                 };
                 Idle();
-                var cut = Texts(tiles).Where(t => System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(t) != null).Select(t => t.Text).ToList();
-                Check($"tiles in {lang.Code} at {width}", Texts(tiles).Count() == 24 && cut.Count == 0, string.Join(" | ", cut));
+                var cut = Texts(hero).Concat(Texts(tiles)).Where(t => System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(t) != null).Select(t => t.Text).ToList();
+                Check($"tiles in {lang.Code} at {width}", Texts(hero).Count() == 9 && Texts(tiles).Count() == 15 && cut.Count == 0, string.Join(" | ", cut));
                 var seen = Texts(bars).Where(t => t.IsVisible).ToList();
                 double bottom = seen.Count == 0 ? 0 : seen.Max(t => t.TranslatePoint(new(0, t.ActualHeight), bars).Y);
                 Check($"largest categories in {lang.Code} at {width}", (width == 1320 ? seen.Count == 20 : seen.Count >= 4) && bottom <= bars.ActualHeight + 0.5 && seen.All(t => System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(t) == null), $"{seen.Count / 2} bars, {bottom} of {bars.ActualHeight}");

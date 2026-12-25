@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Microsoft.Win32;
 
@@ -20,18 +22,44 @@ public static class Theme
             brush.Freeze();
             app.Resources["Viz." + key] = brush;
         }
-        Set("Page", "#f9f9f9", "#0b0b0b");
-        Set("Surface", "#ffffff", "#191919");
-        Set("Border", "#1A0b0b0b", "#1Affffff");
-        Set("Ink", "#191919", "#efefef");
-        Set("Ink2", "#666666", "#9c9c9c");
-        Set("Grid", "#e7e7e7", "#303030");
-        Set("Axis", "#c2c2c2", "#474747");
-        Set("Income", "#257de0", "#338ced");
-        Set("Expense", "#f47230", "#e76624");
-        Set("Investment", "#00b894", "#00a888");
-        Set("Good", "#006c10", "#53c556");
-        Set("Bad", "#dc3c3d", "#eb6263");
+        Set("Page", "#f3f5f3", "#0f1312");
+        Set("Surface", "#ffffff", "#1a201e");
+        Set("Border", "#1418211e", "#14ffffff");
+        Set("Ink", "#18211e", "#eef2f0");
+        Set("Ink2", "#5a6662", "#a2aea9");
+        Set("Grid", "#e6eae7", "#2a322f");
+        Set("Axis", "#bcc6c1", "#46524d");
+        Set("Accent", "#17594a", "#7ccdb3");
+        Set("AccentInk", "#ffffff", "#0f1312");
+        Set("Soft", "#dfece7", "#24332e");
+        Set("Hero", "#17594a", "#1c4a3f");
+        Set("HeroInk", "#ffffff", "#ffffff");
+        Set("HeroInk2", "#cfe3dc", "#bfdbd1");
+        Set("HeroLine", "#9fd0c0", "#7ccdb3");
+        Set("Income", "#17594a", "#7ccdb3");
+        Set("Expense", "#e0a37c", "#cf8f69");
+        Set("Investment", "#5f86b8", "#86aede");
+        Set("Good", "#17694f", "#7ccdb3");
+        Set("Bad", "#a8432f", "#f0a08c");
+        // selected rows, ticks and default buttons in the app's green instead of the Windows accent colour
+        foreach (var (key, opacity) in new[] { ("Default", 1.0), ("Secondary", 0.9), ("Tertiary", 0.8) })
+        {
+            var brush = new SolidColorBrush(((SolidColorBrush)Get("Accent")).Color) { Opacity = opacity };
+            brush.Freeze();
+            app.Resources[$"AccentFillColor{key}Brush"] = brush;
+            string state = key switch { "Default" => "", "Secondary" => "PointerOver", _ => "Pressed" };
+            app.Resources[$"CheckBoxCheckBackgroundFillChecked{state}"] = app.Resources[$"CheckBoxCheckBackgroundStrokeChecked{state}"] = brush;
+        }
+        app.Resources["TextOnAccentFillColorPrimaryBrush"] = Get("AccentInk");
+        // quiet table headers, without lines between them, in every window
+        app.Resources.Remove(typeof(DataGridColumnHeader));
+        var header = new Style(typeof(DataGridColumnHeader), app.TryFindResource(typeof(DataGridColumnHeader)) as Style);
+        header.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.Transparent));
+        header.Setters.Add(new Setter(Control.ForegroundProperty, Get("Ink2")));
+        header.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.Normal));
+        header.Setters.Add(new Setter(Control.BorderBrushProperty, Get("Grid")));
+        header.Setters.Add(new Setter(DataGridColumnHeader.SeparatorBrushProperty, Brushes.Transparent));
+        app.Resources[typeof(DataGridColumnHeader)] = header;
     }
 
     public static Brush Get(string key) => (Brush)Application.Current.Resources["Viz." + key];

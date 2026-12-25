@@ -23,7 +23,7 @@ Choose a password with at least 12 characters, and keep it in a password manager
 
 **If you come from AndroMoney,** import its CSV export on the phone first. The desktop app can show such an export, but not change it.
 
-The app opens the last file by itself. With **Remember on this PC**, it doesn't ask for the password again. **Security…** adds Windows Hello, so that opening needs your fingerprint, face or PIN.
+The app opens the last file by itself. With **Remember on this PC**, it doesn't ask for the password again. **Security…**, under the settings button at the top right, adds Windows Hello, so that opening needs your fingerprint, face or PIN.
 
 ## Every day
 
@@ -31,8 +31,8 @@ The app opens the last file by itself. With **Remember on this PC**, it doesn't 
 - Accounts are on the **Overview** tab: **Add…** for a new one, **Correct balance…** if one is wrong.
 - Under **Categories > Edit categories**, every category has a group that decides what it counts as. Refunds lower your expenses, investments are counted apart, and transfers between your own accounts count as neither.
 - The app saves every change at once. If the phone changed the file meanwhile, the window shows it when you come back; F5 reads it again.
-- **Language:** the app follows your Windows language automatically (18 European languages supported). Use the language menu in the top-right toolbar to switch anytime.
-- **Version:** the **i** button next to the language menu shows which version you have, and where the program and its settings are.
+- **Language:** the app follows your Windows language automatically (18 European languages supported). Use the settings button at the top right to switch anytime.
+- **Version:** **About** in the same menu shows which version you have, and where the program and its settings are.
 
 ### Recurring payments
 

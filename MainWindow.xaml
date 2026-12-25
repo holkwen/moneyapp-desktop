@@ -21,11 +21,9 @@
   <Window.Resources>
     <Style x:Key="Card" TargetType="Border">
       <Setter Property="Background" Value="{DynamicResource Viz.Surface}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Viz.Border}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Padding" Value="16,12"/>
-      <Setter Property="Margin" Value="6"/>
+      <Setter Property="CornerRadius" Value="18"/>
+      <Setter Property="Padding" Value="18,14"/>
+      <Setter Property="Margin" Value="7"/>
     </Style>
     <Style x:Key="Heading" TargetType="TextBlock">
       <Setter Property="FontSize" Value="14"/>
@@ -51,15 +49,30 @@
       <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
       <Setter Property="Margin" Value="8,0"/>
     </Style>
+    <Style x:Key="TableCell" TargetType="DataGridCell">
+      <Setter Property="Foreground" Value="{DynamicResource Viz.Ink}"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="DataGridCell">
+            <Border Background="{TemplateBinding Background}"><ContentPresenter VerticalAlignment="Center"/></Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{DynamicResource Viz.Soft}"/></Trigger>
+      </Style.Triggers>
+    </Style>
     <Style x:Key="Table" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
       <Setter Property="AutoGenerateColumns" Value="False"/>
+      <Setter Property="CellStyle" Value="{StaticResource TableCell}"/>
       <Setter Property="IsReadOnly" Value="True"/>
       <Setter Property="SelectionMode" Value="Extended"/>
       <Setter Property="SelectionUnit" Value="FullRow"/>
       <Setter Property="HeadersVisibility" Value="Column"/>
       <Setter Property="GridLinesVisibility" Value="None"/>
       <Setter Property="CanUserReorderColumns" Value="False"/>
-      <Setter Property="RowHeight" Value="28"/>
+      <Setter Property="RowHeight" Value="30"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Background" Value="Transparent"/>
     </Style>
@@ -77,6 +90,77 @@
       <Setter Property="StrokeLineJoin" Value="Round"/>
       <Setter Property="Fill" Value="Transparent"/>
     </Style>
+    <!-- tabs as rounded buttons -->
+    <Style x:Key="PillTab" TargetType="TabItem">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TabItem">
+            <Border x:Name="Pill" CornerRadius="12" Padding="14,8" Margin="0,0,4,6" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+              <ContentPresenter x:Name="Text" ContentSource="Header" TextElement.Foreground="{DynamicResource Viz.Ink2}"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Pill" Property="Background" Value="{DynamicResource Viz.Grid}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource Viz.Accent}"/></Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="Pill" Property="Background" Value="{DynamicResource Viz.Soft}"/>
+                <!-- only the header: set on the tab itself, the page below would inherit it -->
+                <Setter TargetName="Text" Property="TextElement.Foreground" Value="{DynamicResource Viz.Accent}"/>
+                <Setter TargetName="Text" Property="TextElement.FontWeight" Value="SemiBold"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Primary" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource Viz.AccentInk}"/>
+      <Setter Property="Background" Value="{DynamicResource Viz.Accent}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Face" CornerRadius="12" Padding="14,7" Background="{TemplateBinding Background}" BorderThickness="2" BorderBrush="Transparent">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Opacity" Value="0.88"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Viz.HeroLine}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <DataTemplate x:Key="HeroTile">
+      <Grid Margin="0,0,16,0" ToolTip="{Binding Tip}" Background="Transparent">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" SharedSizeGroup="Label"/><RowDefinition Height="Auto" SharedSizeGroup="Value"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <TextBlock Text="{Binding Label}" Foreground="{DynamicResource Viz.HeroInk2}" TextWrapping="Wrap"/>
+        <Viewbox Grid.Row="1" StretchDirection="DownOnly" HorizontalAlignment="Left">
+          <TextBlock Text="{Binding Value}" FontSize="34" FontWeight="SemiBold" Foreground="{DynamicResource Viz.HeroInk}"/>
+        </Viewbox>
+        <TextBlock Grid.Row="2" Text="{Binding Note}" Foreground="{DynamicResource Viz.HeroInk2}" FontSize="12" TextWrapping="Wrap"/>
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="FigureTile">
+      <Border BorderBrush="{DynamicResource Viz.Grid}" BorderThickness="0,0,1,0" Padding="14,0,8,0" ToolTip="{Binding Tip}" Background="Transparent">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto" SharedSizeGroup="Label"/><RowDefinition Height="Auto" SharedSizeGroup="Value"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <TextBlock Text="{Binding Label}" Style="{StaticResource Quiet}" VerticalAlignment="Top" TextWrapping="Wrap"/>
+          <Viewbox Grid.Row="1" StretchDirection="DownOnly" HorizontalAlignment="Left">
+            <TextBlock Text="{Binding Value}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource Viz.Ink}"/>
+          </Viewbox>
+          <TextBlock Grid.Row="2" Text="{Binding Note}" Foreground="{Binding NoteBrush}" FontSize="12" TextWrapping="Wrap"/>
+        </Grid>
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="ComingRow">
+      <Grid ToolTip="{Binding Tip}" Background="Transparent" MinHeight="28">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="92"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <TextBlock Text="{Binding When}" Style="{StaticResource Quiet}" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{DynamicResource Viz.Ink}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Grid.Column="2" Text="{Binding Amount}" Style="{StaticResource Num}" Margin="8,0,0,0" FontWeight="SemiBold" Foreground="{Binding Ink}"/>
+      </Grid>
+    </DataTemplate>
     <DataTemplate x:Key="TileCard">
       <!-- long texts wrap; the shared heights keep the amounts of all tiles on one line -->
       <Border Style="{StaticResource Card}" Padding="13,11" ToolTip="{Binding Tip}">
@@ -94,17 +178,17 @@
       <Button Click="OnBarClick" Tag="{Binding Name}" Background="Transparent" BorderThickness="0" Padding="4,1" MinHeight="0"
               HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ToolTip="{Binding Tip}" Cursor="Hand">
         <Grid>
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="165"/><ColumnDefinition Width="*"/><ColumnDefinition Width="85"/>
-          </Grid.ColumnDefinitions>
-          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Viz.Ink}" VerticalAlignment="Center"/>
-          <Grid Grid.Column="1" Height="14">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Viz.Ink}"/>
+          <TextBlock Grid.Column="1" Text="{Binding Value}" Style="{StaticResource Num}" Margin="8,0,0,0" Foreground="{DynamicResource Viz.Ink2}"/>
+          <Border Grid.Row="1" Grid.ColumnSpan="2" Height="6" Margin="0,2,0,1" CornerRadius="3" Background="{DynamicResource Viz.Grid}"/>
+          <Grid Grid.Row="1" Grid.ColumnSpan="2" Height="6" Margin="0,2,0,1">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="{Binding Fill}"/><ColumnDefinition Width="{Binding Rest}"/>
             </Grid.ColumnDefinitions>
-            <Border Background="{DynamicResource Viz.Expense}" CornerRadius="0,4,4,0" MinWidth="1"/>
+            <Border Background="{DynamicResource Viz.Expense}" CornerRadius="3" MinWidth="6"/>
           </Grid>
-          <TextBlock Grid.Column="2" Text="{Binding Value}" Style="{StaticResource Num}" Margin="0" Foreground="{DynamicResource Viz.Ink}"/>
         </Grid>
       </Button>
     </DataTemplate>
@@ -119,19 +203,33 @@
       <TextBlock x:Name="PeriodText" Style="{StaticResource Quiet}" Margin="12,0"/>
       <Button x:Name="DueButton" Click="OnRecurring" Visibility="Collapsed" Margin="0,0,12,0"/>
       <Button x:Name="LowButton" Click="OnRecurring" Visibility="Collapsed" Margin="0,0,12,0"/>
-      <ComboBox x:Name="UiLanguageBox" DockPanel.Dock="Right" Width="125" Margin="8,0,0,0" SelectionChanged="OnUiLanguageChanged" ToolTip="{local:T 'Language'}"/>
       <!-- Top toolbar icons from Lucide (https://lucide.dev, ISC license) -->
-      <Button DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Click="OnAbout" Margin="8,0,0,0"
-              AutomationProperties.Name="{local:T 'About'}" ToolTip="{local:T 'Show the version and other information about this app'}">
+      <ToggleButton x:Name="SettingsButton" DockPanel.Dock="Right" Padding="8,6" MinWidth="34" Margin="8,0,0,0" IsChecked="{Binding IsOpen, ElementName=SettingsPopup}"
+                    AutomationProperties.Name="{local:T 'Settings'}" ToolTip="{local:T 'Settings'}">
+        <!-- a click on the button closes the open menu; it must not open it again at once -->
+        <ToggleButton.Style><Style TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}"><Style.Triggers>
+          <DataTrigger Binding="{Binding IsOpen, ElementName=SettingsPopup}" Value="True"><Setter Property="IsHitTestVisible" Value="False"/></DataTrigger>
+        </Style.Triggers></Style></ToggleButton.Style>
         <Viewbox Width="16" Height="16"><Canvas Width="24" Height="24">
-          <Path Style="{StaticResource IconPath}" Data="M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0 M12 16v-4 M12 8h.01"/>
+          <Path Stroke="{Binding Foreground, ElementName=SettingsButton}" StrokeThickness="1.85" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M4 7h8 M18 7h2 M4 17h2 M12 17h8 M12 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M6 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/>
         </Canvas></Viewbox>
-      </Button>
-      <Button DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Click="OnSecurity" Margin="8,0,0,0"
-              AutomationProperties.Name="{local:T 'Security…'}" ToolTip="{local:T 'Ask for Windows Hello before your data is opened'}">
-        <Viewbox Width="16" Height="16"><Canvas Width="24" Height="24">
-          <Path Style="{StaticResource IconPath}" Data="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z M9 12l2 2 4-4"/>
-        </Canvas></Viewbox>
+      </ToggleButton>
+      <Popup x:Name="SettingsPopup" PlacementTarget="{Binding ElementName=SettingsButton}" Placement="Left" VerticalOffset="38" HorizontalOffset="34" StaysOpen="False" AllowsTransparency="True">
+        <Border Background="{DynamicResource Viz.Surface}" BorderBrush="{DynamicResource Viz.Axis}" BorderThickness="1" CornerRadius="14" Padding="14" Margin="8">
+          <StackPanel MinWidth="190">
+            <TextBlock Text="{local:T 'Language'}" Style="{StaticResource Quiet}" Margin="0,0,0,4"/>
+            <ComboBox x:Name="UiLanguageBox" SelectionChanged="OnUiLanguageChanged" AutomationProperties.Name="{local:T 'Language'}"/>
+            <Button Content="{local:T 'Security…'}" Click="OnSecurity" HorizontalAlignment="Stretch" Margin="0,12,0,0" ToolTip="{local:T 'Ask for Windows Hello before your data is opened'}"/>
+            <Button Content="{local:T 'About'}" Click="OnAbout" HorizontalAlignment="Stretch" Margin="0,8,0,0" ToolTip="{local:T 'Show the version and other information about this app'}"/>
+          </StackPanel>
+        </Border>
+      </Popup>
+      <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Command="{x:Static ApplicationCommands.New}" Margin="8,0,0,0" AutomationProperties.Name="{local:T 'New entry…'}">
+        <Button.ToolTip><TextBlock><Run Text="{local:T 'New entry…'}"/><Run Text=" (Ctrl+N)"/></TextBlock></Button.ToolTip>
+        <StackPanel Orientation="Horizontal">
+          <Viewbox Width="14" Height="14" Margin="0,0,7,0"><Canvas Width="24" Height="24"><Path Stroke="{DynamicResource Viz.AccentInk}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M5 12h14 M12 5v14"/></Canvas></Viewbox>
+          <TextBlock Text="{local:T 'New entry…'}"/>
+        </StackPanel>
       </Button>
       <Button DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Command="{x:Static ApplicationCommands.Open}"
               AutomationProperties.Name="{local:T 'Open…'}" ToolTip="{local:T 'Open a MoneyApp backup or AndroMoney CSV export (Ctrl+O)'}">
@@ -157,69 +255,101 @@
           <Path Style="{StaticResource IconPath}" Data="M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>
         </Canvas></Viewbox>
       </Button>
-      <Button DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Command="{x:Static ApplicationCommands.New}" Margin="0,0,8,0"
-              AutomationProperties.Name="{local:T 'New entry…'}">
-        <Button.ToolTip><TextBlock><Run Text="{local:T 'New entry…'}"/><Run Text=" (Ctrl+N)"/></TextBlock></Button.ToolTip>
-        <Viewbox Width="16" Height="16"><Canvas Width="24" Height="24">
-          <Path Style="{StaticResource IconPath}" Data="M5 12h14 M12 5v14"/>
-        </Canvas></Viewbox>
-      </Button>
     </DockPanel>
 
-    <TabControl x:Name="Tabs" Grid.Row="1" Margin="8,4" Background="Transparent" BorderThickness="0">
+    <TabControl x:Name="Tabs" Grid.Row="1" Margin="8,4" Padding="0" Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource PillTab}">
       <TabItem Header="{local:T 'Overview'}">
         <Grid>
-          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="440"/></Grid.ColumnDefinitions>
-          <ItemsControl x:Name="Tiles" Grid.ColumnSpan="2" Focusable="False" ItemTemplate="{StaticResource TileCard}">
-            <ItemsControl.ItemsPanel><ItemsPanelTemplate><local:TilePanel Grid.IsSharedSizeScope="True"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-          </ItemsControl>
-          <Border Grid.Row="1" Style="{StaticResource Card}">
-            <DockPanel>
-              <DockPanel DockPanel.Dock="Top" LastChildFill="False">
-                <TextBlock Text="{local:T 'Income and expenses by month (refunds deducted)'}" Style="{StaticResource Heading}"/>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                  <Border Width="10" Height="10" CornerRadius="2" Background="{DynamicResource Viz.Income}" Margin="0,0,6,0"/>
+          <Grid.RowDefinitions><RowDefinition Height="5*" MinHeight="176"/><RowDefinition Height="Auto"/><RowDefinition Height="8*"/></Grid.RowDefinitions>
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="1.6*"/><ColumnDefinition x:Name="ComingColumn" Width="*"/></Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Card}" Background="{DynamicResource Viz.Hero}" CornerRadius="22" Padding="24,16,8,14">
+              <DockPanel>
+                <ItemsControl x:Name="HeroTiles" DockPanel.Dock="Top" Focusable="False" ItemTemplate="{StaticResource HeroTile}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" Grid.IsSharedSizeScope="True"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+                <local:LineChart x:Name="WorthChart" Plain="True" Margin="0,6,16,0" AutomationProperties.Name="{local:T 'Total balance at month end'}"/>
+              </DockPanel>
+            </Border>
+            <Border x:Name="ComingCard" Grid.Column="1" Style="{StaticResource Card}">
+              <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                  <Button DockPanel.Dock="Right" Content="{local:T 'Recurring…'}" Click="OnRecurring" Padding="8,2" ToolTip="{local:T 'Rent, salary and other payments that repeat'}"/>
+                  <TextBlock Text="{local:T 'Next 31 days'}" Style="{StaticResource Heading}" VerticalAlignment="Center"/>
+                </DockPanel>
+                <ItemsControl x:Name="Coming" Focusable="False" ItemTemplate="{StaticResource ComingRow}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><local:BarPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+              </DockPanel>
+            </Border>
+          </Grid>
+          <Border Grid.Row="1" Style="{StaticResource Card}" Padding="4,12">
+            <Grid ClipToBounds="True">
+              <!-- one pixel too wide, which hides the line after the last figure -->
+              <ItemsControl x:Name="Tiles" Focusable="False" ItemTemplate="{StaticResource FigureTile}" Margin="0,0,-1,0">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><local:TilePanel Grid.IsSharedSizeScope="True"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </Grid>
+          </Border>
+          <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="1.25*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="1.25*"/></Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Card}">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{local:T 'Income and expenses by month (refunds deducted)'}" Style="{StaticResource Heading}" TextWrapping="Wrap"/>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,4,0,0">
+                  <Border Width="10" Height="10" CornerRadius="5" Background="{DynamicResource Viz.Income}" Margin="0,0,6,0"/>
                   <TextBlock Text="{local:T 'Income'}" Style="{StaticResource Quiet}" Margin="0,0,14,0"/>
-                  <Border Width="10" Height="10" CornerRadius="2" Background="{DynamicResource Viz.Expense}" Margin="0,0,6,0"/>
+                  <Border Width="10" Height="10" CornerRadius="5" Background="{DynamicResource Viz.Expense}" Margin="0,0,6,0"/>
                   <TextBlock Text="{local:T 'Expenses'}" Style="{StaticResource Quiet}"/>
                 </StackPanel>
+                <local:ColumnChart x:Name="FlowChart"/>
               </DockPanel>
-              <local:ColumnChart x:Name="FlowChart"/>
-            </DockPanel>
-          </Border>
-          <Border Grid.Row="2" Style="{StaticResource Card}">
-            <DockPanel>
-              <TextBlock DockPanel.Dock="Top" Text="{local:T 'Total balance at month end'}" Style="{StaticResource Heading}"/>
-              <local:LineChart x:Name="WorthChart"/>
-            </DockPanel>
-          </Border>
-          <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Card}">
-            <DockPanel>
-              <TextBlock DockPanel.Dock="Top" Text="{local:T 'Largest expense categories'}" Style="{StaticResource Heading}" Margin="0,0,0,6"/>
-              <ItemsControl x:Name="TopCategories" ItemTemplate="{StaticResource BarRow}" Focusable="False">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><local:BarPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              </ItemsControl>
-            </DockPanel>
-          </Border>
-          <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource Card}">
-            <DockPanel>
-              <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-                <Button DockPanel.Dock="Right" Content="{local:T 'Add…'}" Click="OnAddAccount" Padding="8,2" ToolTip="{local:T 'Add an account'}"/>
-                <Button x:Name="RatesButton" DockPanel.Dock="Right" Content="{local:T 'Rates…'}" Click="OnRates" Padding="8,2" Margin="0,0,6,0" Visibility="Collapsed" ToolTip="{local:T 'Exchange rates'}"/>
-                <Button DockPanel.Dock="Right" Content="{local:T 'Correct balance…'}" Click="OnCorrectBalance" Padding="8,2" Margin="0,0,6,0" ToolTip="{local:T 'Set the selected account to its real balance'}"/>
-                <TextBlock x:Name="AccountsTitle" TextTrimming="CharacterEllipsis" Style="{StaticResource Heading}" VerticalAlignment="Center"/>
+            </Border>
+            <Border Grid.Column="1" Style="{StaticResource Card}">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{local:T 'Largest expense categories'}" Style="{StaticResource Heading}" Margin="0,0,0,6"/>
+                <ItemsControl x:Name="TopCategories" ItemTemplate="{StaticResource BarRow}" Focusable="False" Margin="-4,0">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><local:BarPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
               </DockPanel>
-              <DataGrid x:Name="Accounts" Style="{StaticResource Table}" RowHeight="23" MouseDoubleClick="OnAccountDoubleClick">
-                <DataGrid.Columns>
-                  <DataGridTextColumn Header="{local:T 'Account'}" Binding="{Binding Name}" Width="*" ElementStyle="{StaticResource Cell}"/>
-                  <DataGridTextColumn Header="{local:T 'Balance'}" Binding="{Binding BalanceText}" SortMemberPath="Worth" Width="105" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
-                  <DataGridTextColumn Header="{local:T 'Change'}" Binding="{Binding ChangeText}" SortMemberPath="Change" Width="95" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
-                  <DataGridTextColumn x:Name="WorthColumn" Visibility="Collapsed" Binding="{Binding Worth, StringFormat=N2}" Width="85" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
-                </DataGrid.Columns>
-              </DataGrid>
-            </DockPanel>
-          </Border>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource Card}">
+              <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                  <Button DockPanel.Dock="Right" Content="{local:T 'Add…'}" Click="OnAddAccount" Padding="8,2" ToolTip="{local:T 'Add an account'}"/>
+                  <Button x:Name="RatesButton" DockPanel.Dock="Right" Content="{local:T 'Rates…'}" Click="OnRates" Padding="8,2" Margin="0,0,6,0" Visibility="Collapsed" ToolTip="{local:T 'Exchange rates'}"/>
+                  <TextBlock x:Name="AccountsTitle" TextTrimming="CharacterEllipsis" Style="{StaticResource Heading}" VerticalAlignment="Center"/>
+                </DockPanel>
+                <Button DockPanel.Dock="Bottom" Content="{local:T 'Correct balance…'}" Click="OnCorrectBalance" Padding="8,2" Margin="0,6,0,0" HorizontalAlignment="Left" ToolTip="{local:T 'Set the selected account to its real balance'}"/>
+                <DataGrid x:Name="Accounts" Style="{StaticResource Table}" RowHeight="NaN" MinRowHeight="34" MouseDoubleClick="OnAccountDoubleClick">
+                  <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="{local:T 'Account'}" SortMemberPath="Name" ClipboardContentBinding="{Binding Name}" Width="*">
+                      <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                          <DockPanel Margin="2,3,4,3" ToolTip="{Binding Name}">
+                            <Border Width="28" Height="28" CornerRadius="14" Background="{DynamicResource Viz.Soft}" Margin="0,0,9,0">
+                              <Viewbox Width="15" Height="15"><Canvas Width="24" Height="24">
+                                <Path Data="{Binding Icon}" Stroke="{DynamicResource Viz.Accent}" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                              </Canvas></Viewbox>
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                              <TextBlock Text="{Binding Expected}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Viz.Ink2}">
+                                <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style>
+                              </TextBlock>
+                            </StackPanel>
+                          </DockPanel>
+                        </DataTemplate>
+                      </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="{local:T 'Balance'}" Binding="{Binding BalanceText}" SortMemberPath="Worth" Width="95" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
+                    <DataGridTextColumn Header="{local:T 'Change'}" Binding="{Binding ChangeText}" SortMemberPath="Change" Width="82" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
+                    <DataGridTextColumn x:Name="WorthColumn" Visibility="Collapsed" Binding="{Binding Worth, StringFormat=N2}" Width="85" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
+                  </DataGrid.Columns>
+                </DataGrid>
+              </DockPanel>
+            </Border>
+          </Grid>
         </Grid>
       </TabItem>
 

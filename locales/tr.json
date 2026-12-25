@@ -623,5 +623,6 @@
   "The amount is what {0} owes on that day. You confirm it each time.": "Tutar, {0} hesabının o günkü borcudur. Her seferinde onaylarsınız.",
   "all that is owed": "borcun tamamı",
   "Expected": "Beklenen",
+  "Settings": "Ayarlar",
   "Known payments only, without everyday spending": "Yalnızca bilinen ödemeler, günlük harcamalar hariç"
 }

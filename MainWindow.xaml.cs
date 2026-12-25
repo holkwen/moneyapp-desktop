@@ -58,9 +58,12 @@ public sealed record AccountRow(string Name, decimal Balance, decimal Change)
 {
     public string Code { get; init; } = "";
     public decimal Worth { get; init; } // in the main currency
+    public string Expected { get; init; } = ""; // at the end of the month, if it will change
+    public Geometry? Icon { get; init; }
     public string BalanceText => Code.Length == 0 ? Balance.ToString("N2") : Money.In(Balance, Code);
     public string ChangeText => Code.Length == 0 ? Change.ToString("N2") : Money.In(Change, Code);
 }
+public sealed record ComingRow(string When, string Name, string Amount, Brush Ink, string Tip);
 public sealed record GroupRow(string Name, decimal Amount, decimal Share, int Count, decimal? Earlier);
 public sealed record YearRow(string Name, decimal[] Values, decimal Total);
 
@@ -271,9 +274,9 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    private void OnAbout(object sender, RoutedEventArgs e) => new AboutWindow(this).ShowDialog();
+    private void OnAbout(object sender, RoutedEventArgs e) { SettingsPopup.IsOpen = false; new AboutWindow(this).ShowDialog(); }
 
-    private void OnSecurity(object sender, RoutedEventArgs e) => new SecurityWindow(this, CanStore ? _password : null).ShowDialog();
+    private void OnSecurity(object sender, RoutedEventArgs e) { SettingsPopup.IsOpen = false; new SecurityWindow(this, CanStore ? _password : null).ShowDialog(); }
 
     private void OnOpen(object sender, ExecutedRoutedEventArgs e)
     {
@@ -336,11 +339,14 @@ public partial class MainWindow : Window
 
         FlowChart.Show(axis, new(L.T("Income"), "Income", months.Select(m => m.Income).ToList()),
                              new(L.T("Expenses"), "Expense", months.Select(m => m.Expense).ToList()));
-        WorthChart.Show(axis, new Series(L.T("Total balance"), "Income", months.Select(m => m.NetWorth).ToList()));
+        var outlook = period.To >= ledger.Last ? Known(ledger) : null; // in earlier periods, nothing is to come
+        WorthChart.Ahead = outlook != null && period.To <= outlook.End ? Total(ledger, outlook) : null; // the balance may already include later entries
+        WorthChart.Show(axis, new Series(L.T("Total balance"), "HeroLine", months.Select(m => m.NetWorth).ToList()));
         MonthsGrid.ItemsSource = months.Reverse().ToList();
 
         BuildTiles(ledger, period);
-        BuildAccounts(ledger, period);
+        BuildAccounts(ledger, period, outlook);
+        BuildComing(Known(ledger));
         var top = Groups(ledger.In(period).Where(t => t.Flow == Flow.Expense), t => t.Category, null);
         double max = top.Count == 0 ? 1 : Math.Max(1, (double)top[0].Amount);
         TopCategories.ItemsSource = top.Where(g => g.Amount > 0).Take(10).Select(g => new BarItem(g.Name, Money.Whole(g.Amount),
@@ -369,39 +375,59 @@ public partial class MainWindow : Window
 
         decimal worth = ledger.Worth(period.To).Values.Sum(), saved = income - expense;
         int days = period.To.DayNumber - period.From.DayNumber + 1;
+        HeroTiles.ItemsSource = new[]
+        {
+            new Tile(L.T("Total balance"), Money.Whole(worth), L.F("on {0:d}", period.To), quiet, L.T("All accounts as entered in the app")),
+            WealthTile(ledger),
+            period.To >= ledger.Last && Known(ledger) is { } outlook ? ExpectedTile(ledger, outlook) : null,
+        }.OfType<Tile>().ToList();
         Tiles.ItemsSource = new[]
         {
-            WealthTile(ledger),
-            new Tile(L.T("Total balance"), Money.Whole(worth), L.F("on {0:d}", period.To), quiet, L.T("All accounts as entered in the app")),
-            period.To >= ledger.Last ? ExpectedTile(ledger) : null,
             WithChange(L.T("Income"), income, Flow.Income, true),
             WithChange(L.T("Expenses"), expense, Flow.Expense, false),
             new Tile(L.T("Saved"), Money.Whole(saved), income > 0 ? L.F("{0:P1} of income", saved / income) : "", quiet),
             new Tile(L.T("Invested"), Money.Whole(invested), L.T("part of what you saved"), quiet),
             new Tile(L.T("Average spent per day"), Money.Full(expense / days), L.F("after {0} refunds", Money.Whole(refunds)), quiet),
-        }.OfType<Tile>().ToList();
+        };
     }
 
-    /// <summary>What all accounts together should have at the end of the month. Null if nothing is known to come.</summary>
-    private static Tile? ExpectedTile(Ledger ledger)
+    /// <summary>Null if nothing is known to come.</summary>
+    private static Outlook? Known(Ledger ledger) => Outlook.Of(ledger, Today) is var outlook && (outlook.Moves.Count > 0 || ledger.Rules.Count > 0) ? outlook : null;
+
+    private static decimal Total(Ledger ledger, Outlook outlook) => outlook.Expected.Sum(a => ledger.Rates.Worth(a.Key, a.Value, DateOnly.MaxValue));
+
+    /// <summary>The next payments. Without any, the green card takes the whole width.</summary>
+    private void BuildComing(Outlook? outlook)
     {
-        var outlook = Outlook.Of(ledger, Today);
-        if (outlook.Moves.Count == 0 && ledger.Rules.Count == 0) return null;
+        ComingCard.Visibility = outlook == null ? Visibility.Collapsed : Visibility.Visible;
+        ComingColumn.Width = outlook == null ? new(0) : new(1, GridUnitType.Star);
+        Coming.ItemsSource = outlook?.Moves.Take(8).Select(m =>
+        {
+            string name = m.Subcategory.Length > 0 ? m.Subcategory : m.Category, sign = m.From.Length == 0 ? "+" : m.To.Length == 0 ? "−" : "";
+            return new ComingRow(m.Open ? L.T("To confirm") : m.Date.ToString("d"), name, (m.About ? "≈ " : "") + sign + Money.Full(m.Amount), Theme.Get(m.From.Length == 0 ? "Good" : "Ink"),
+                string.Join("\n", new[] { name, string.Join(" → ", new[] { m.From, m.To }.Where(a => a.Length > 0)), m.Note }.Where(s => s.Length > 0)));
+        }).ToList();
+    }
+
+    /// <summary>What all accounts together should have at the end of the month.</summary>
+    private static Tile ExpectedTile(Ledger ledger, Outlook outlook)
+    {
         var now = ledger.Balances(Today);
-        decimal total = outlook.Expected.Sum(a => ledger.Rates.Worth(a.Key, a.Value, DateOnly.MaxValue));
         var changed = outlook.Expected.Where(a => a.Value != now.GetValueOrDefault(a.Key)).OrderBy(a => a.Key, StringComparer.CurrentCulture).Select(a => $"{a.Key}: ≈ {Money.In(a.Value, ledger.Rates.Of(a.Key))}");
-        return new(L.T("Expected"), "≈ " + Money.Whole(total), L.F("on {0:d}", outlook.End), Theme.Get("Ink2"), string.Join("\n", changed.Prepend(L.T("Known payments only, without everyday spending"))));
+        return new(L.T("Expected"), "≈ " + Money.Whole(Total(ledger, outlook)), L.F("on {0:d}", outlook.End), Theme.Get("Ink2"), string.Join("\n", changed.Prepend(L.T("Known payments only, without everyday spending"))));
     }
 
-    private void BuildAccounts(Ledger ledger, Period period)
+    private void BuildAccounts(Ledger ledger, Period period, Outlook? outlook)
     {
+        var cards = ledger.Rules.Values.Where(r => r.Owed).Select(r => r.To).ToHashSet();
+        string Later(string account, decimal now) => outlook?.Expected.GetValueOrDefault(account) is { } then && then != now ? $"{outlook.End:d}: ≈ {Money.In(then, ledger.Rates.Of(account))}" : "";
         var (before, worth) = (ledger.Balances(period.From.AddDays(-1)), ledger.Worth(period.To));
         bool others = ledger.OtherCurrencies.Count > 0;
         (WorthColumn.Visibility, RatesButton.Visibility, MovedColumn.Visibility) = others ? (Visibility.Visible, Visibility.Visible, Visibility.Visible) : (Visibility.Collapsed, Visibility.Collapsed, Visibility.Collapsed);
         WorthColumn.Header = L.F("In {0}", Money.Code);
         AccountsTitle.Text = L.F("Accounts on {0:d}", period.To);
         Accounts.ItemsSource = ledger.Balances(period.To)
-            .Select(a => new AccountRow(a.Key, a.Value, a.Value - before[a.Key]) { Code = ledger.Rates.Of(a.Key), Worth = worth[a.Key] }).OrderByDescending(a => a.Worth).ToList();
+            .Select(a => new AccountRow(a.Key, a.Value, a.Value - before[a.Key]) { Code = ledger.Rates.Of(a.Key), Worth = worth[a.Key], Expected = Later(a.Key, a.Value), Icon = AccountIcons.Of(a.Key, ledger.Rates.Of(a.Key), cards.Contains(a.Key)) }).OrderByDescending(a => a.Worth).ToList();
     }
 
     private static List<GroupRow> Groups(IEnumerable<Transaction> items, Func<Transaction, string> key, ILookup<string, Transaction>? earlier)

@@ -623,5 +623,6 @@
   "The amount is what {0} owes on that day. You confirm it each time.": "Το ποσό είναι η οφειλή του λογαριασμού {0} εκείνη την ημέρα. Το επιβεβαιώνετε κάθε φορά.",
   "all that is owed": "όλη η οφειλή",
   "Expected": "Αναμενόμενο",
+  "Settings": "Ρυθμίσεις",
   "Known payments only, without everyday spending": "Μόνο γνωστές πληρωμές, χωρίς τα καθημερινά έξοδα"
 }

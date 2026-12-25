@@ -623,5 +623,6 @@
   "The amount is what {0} owes on that day. You confirm it each time.": "Suma este datoria contului {0} din acea zi. O confirmi de fiecare dată.",
   "all that is owed": "toată datoria",
   "Expected": "Estimat",
+  "Settings": "Setări",
   "Known payments only, without everyday spending": "Doar plățile cunoscute, fără cheltuielile zilnice"
 }

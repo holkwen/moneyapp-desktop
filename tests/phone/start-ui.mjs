@@ -49,7 +49,7 @@ const at = days => { const d = new Date(Date.now() - days * 864e5); return `${d.
 const enter = async (d, type, amount, category, date, note = "") => {
   await d.click("Add"); await d.click(type); await d.type("#amount", amount); if (category) await d.type("#f-category", category); await d.type("#f-date", date); if (note) await d.type("#f-note", note); await d.click("Save");
 };
-const row = (d, name) => d.js(`[...document.querySelectorAll('#view .row')].find(r => r.innerText.startsWith(${JSON.stringify(name)}))?.innerText.replace(/\\s+/g, ' ')`);
+const row = (d, name) => d.js(`[...document.querySelectorAll('#view .total, #view .row')].find(r => r.innerText.startsWith(${JSON.stringify(name)}))?.innerText.replace(/\\s+/g, ' ')`);
 try {
   const p = await device(false, true); await p.go(); check("iPhone: home screen first", /First add this page to your home screen/.test(await p.text())); await p.shot("start-iphone");
   const a = await device(false); await a.go(); let t = await a.text();

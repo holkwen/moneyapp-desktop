@@ -17,10 +17,10 @@ class P { static int fails; static void Check(string n, bool ok, object? i = nul
     foreach (bool dark in new[] { false, true }) { Theme.Apply(app, dark); w = new MainWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -5000, Top = 0, ShowInTaskbar = false, ShowActivated = false };
       foreach (var n in new[] { "_bankRestored", "_brokersRestored" }) typeof(MainWindow).GetField(n, Any)!.SetValue(w, true);
       List<Tile> T(string n) => ((ItemsControl)w.FindName(n)).ItemsSource.Cast<Tile>().ToList();
-      w.Show(); w.Load(a[2]); Check("no wealth without exports", T("Tiles").All(t => t.Label != "Total wealth")); w.LoadBrokers(br, false);
+      w.Show(); w.Load(a[2]); Check("no wealth without exports", T("HeroTiles").All(t => t.Label != "Total wealth")); w.LoadBrokers(br, false);
       Check("button only with a source", ((Button)w.FindName("PricesButton")).Visibility == Visibility.Visible); File.Move(sources, sources + "x"); typeof(MainWindow).GetMethod("ShowInvestments", Any)!.Invoke(w, null); Check("none without", ((Button)w.FindName("PricesButton")).Visibility == Visibility.Collapsed); File.Move(sources + "x", sources); typeof(MainWindow).GetMethod("ShowInvestments", Any)!.Invoke(w, null);
       var seen = new List<HttpRequestMessage>();
-      if (!dark) { Check("at cost first", T("Tiles")[0].Note.Contains("at cost"), T("Tiles")[0]); Shot("price-none"); Check("nothing asked before the button", seen.Count == 0); }
+      if (!dark) { Check("at cost first", T("HeroTiles")[1].Note.Contains("at cost"), T("HeroTiles")[1]); Shot("price-none"); Check("nothing asked before the button", seen.Count == 0); }
       string none = open[3].Isin;
       PriceService.Connection = () => new RouteFake(r => {
         seen.Add(r);
@@ -36,7 +36,7 @@ class P { static int fails; static void Check(string n, bool ok, object? i = nul
       var run = w.UpdatePrices(); Wait(run); Check("missing one is named", run.Result?.Contains(open[3].Name) == true, run.Result);
       Check("only eodhd.com contacted", seen.All(r => !r.Headers.Any() && r.Method == HttpMethod.Get && r.RequestUri!.Host == "eodhd.com"));
       var now = (Portfolio)typeof(MainWindow).GetField("_portfolio", Any)!.GetValue(w)!; var (total, other, brokers) = now.Wealth(ledger); decimal want = open.Sum(h => h.Isin == none ? h.Cost : h.Cost * 1.1m);
-      Check("worth", Math.Abs(brokers.Sum(b => b.Securities) - want) < 0.01m, $"{brokers.Sum(b => b.Securities)} {want}"); Check("total adds up", T("Tiles")[0].Value == Money.Whole(total) && total == other + brokers.Sum(b => b.Total)); Shot(dark ? "price-dark" : "price-light");
+      Check("worth", Math.Abs(brokers.Sum(b => b.Securities) - want) < 0.01m, $"{brokers.Sum(b => b.Securities)} {want}"); Check("total adds up", T("HeroTiles")[1].Value == Money.Whole(total) && total == other + brokers.Sum(b => b.Total)); Shot(dark ? "price-dark" : "price-light");
       ((TabControl)w.FindName("Tabs")).SelectedIndex = 0; Shot(dark ? "wealth-dark" : "wealth-light");
       decimal kept = now.Wealth(ledger).Total; foreach (var (n, f) in new (string, Func<HttpRequestMessage, HttpResponseMessage>)[] { ("offline", _ => throw new HttpRequestException("No connection")), ("timeout", _ => throw new TaskCanceledException()), ("blocked", _ => R("", 429)), ("quota 402", _ => R("", 402)), ("changed service", _ => R("<html>")) }) { PriceService.Connection = () => new RouteFake(f); run = w.UpdatePrices(); Wait(run); Check($"{n}: reported, old prices kept", run.Result != null && now.Wealth(ledger).Total == kept && ((Button)w.FindName("PricesButton")).IsEnabled, run.Result); }
       w.Close(); }

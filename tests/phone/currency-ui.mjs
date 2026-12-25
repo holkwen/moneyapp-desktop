@@ -45,7 +45,7 @@ async function device(dark, iphone = false, language = "en-US") {
     file: async (label, path) => { let result; for (let i = 0; i < 80 && result?.subtype !== "node"; i++) { if (i) await sleep(100); ({ result } = await send("Runtime.evaluate", { expression: `[...document.querySelectorAll('button')].find(b=>b.innerText.startsWith(${JSON.stringify(label)}))?.previousSibling` }, s)); } if (result?.subtype !== "node") throw new Error("no file button " + label + ": " + await js("document.body.innerText")); const before = await js("document.querySelector('#view').innerText"); await send("DOM.setFileInputFiles", { files: [path.replaceAll("/", "\\")], objectId: result.objectId }, s); await sleep(1500); for (let i = 0; i < 80 && await js("document.querySelector('#view').innerText") === before; i++) await sleep(100); } };
 }
 
-const row = (d, name) => d.js(`[...document.querySelectorAll('#view .row')].find(r => r.innerText.startsWith(${JSON.stringify(name)}))?.innerText.replace(/\\s+/g, ' ')`);
+const row = (d, name) => d.js(`[...document.querySelectorAll('#view .total, #view .row')].find(r => r.innerText.startsWith(${JSON.stringify(name)}))?.innerText.replace(/\\s+/g, ' ')`);
 /** Saving is over once nothing holds the lock of the data. */
 const settle = async d => { do await sleep(150); while (await d.js("navigator.locks.query().then(q => q.held.length + q.pending.length)")); await sleep(100); };
 const balance = async (d, name) => { await d.click("Accounts"); return row(d, name); };

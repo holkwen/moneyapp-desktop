@@ -623,5 +623,6 @@
   "The amount is what {0} owes on that day. You confirm it each time.": "O montante é o que {0} deve nesse dia. Confirma-se de cada vez.",
   "all that is owed": "tudo o que está em dívida",
   "Expected": "Previsto",
+  "Settings": "Definições",
   "Known payments only, without everyday spending": "Só pagamentos conhecidos, sem as despesas do dia a dia"
 }

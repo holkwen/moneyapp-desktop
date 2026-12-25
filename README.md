@@ -57,7 +57,7 @@ dotnet publish MoneyAppDesktop.csproj -c Release -r win-x64 --self-contained fal
 | `BrokerRule.cs` | how to read one broker's export: the rule, written as JSON, and the code that follows it |
 | `Brokers.cs`, `Trades.cs`, `Records.cs`, `Prices.cs` | holdings, typed trades, broker data in the file, prices |
 | `Assistant.cs`, `AskServerWindow.cs`, `AssistantTools.cs`, `Suggestions.cs` | the language model |
-| `MainWindow.*`, `Charts.cs` | the window |
+| `MainWindow.*`, `Charts.cs`, `Theme.cs`, `AccountIcons.cs` | the window, its colours and pictures |
 | `AboutWindow.cs` | version, folders and links |
 | `Loc.cs`, `locales/*.json` | UI translations (18 languages) |
 
