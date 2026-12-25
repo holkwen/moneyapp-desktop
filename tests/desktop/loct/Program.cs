@@ -36,6 +36,16 @@ class P
         png.Save(file);
     }
 
+    static IEnumerable<TextBlock> Texts(DependencyObject o)
+    {
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(o); i++)
+        {
+            var c = System.Windows.Media.VisualTreeHelper.GetChild(o, i);
+            if (c is TextBlock t) yield return t;
+            foreach (var x in Texts(c)) yield return x;
+        }
+    }
+
     [STAThread]
     static int Main(string[] a)
     {
@@ -107,6 +117,28 @@ class P
             if (a.Length > 0) Shot(about, System.IO.Path.Combine(a[0], $"about-{lang.Code}.png"));
             about.Close();
         }
+        // eight tiles are the most there are; nothing in them may be cut off, also in the smallest window
+        var tiles = (ItemsControl)w.FindName("Tiles");
+        foreach (double width in new[] { w.MinWidth, 1320 })
+            foreach (var lang in L.Languages)
+            {
+                L.Set(lang.Code, save: false);
+                w.Width = width;
+                var ink = Theme.Get("Ink2");
+                string down = L.F("{0} {1:P1} vs a year earlier", "▼", 0.123);
+                tiles.ItemsSource = new Tile[]
+                {
+                    new(L.T("Total wealth"), "123.456 €", L.T("securities at cost, no prices yet"), ink), new(L.T("Total balance"), "-123.456 €", L.F("on {0:d}", DateTime.Today), ink),
+                    new(L.T("Expected at month end"), "≈ -123.456 €", L.F("on {0:d}", DateTime.Today), ink), new(L.T("Income"), "123.456 €", down, ink),
+                    new(L.T("Expenses"), "123.456 €", L.T("No earlier year to compare"), ink), new(L.T("Saved"), "-123.456 €", L.F("{0:P1} of income", 0.234), ink),
+                    new(L.T("Invested"), "123.456 €", L.T("part of what you saved"), ink), new(L.T("Average spent per day"), "1.234,56 €", L.F("after {0} refunds", "1.234 €"), ink),
+                };
+                Idle();
+                var cut = Texts(tiles).Where(t => System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(t) != null).Select(t => t.Text).ToList();
+                Check($"tiles in {lang.Code} at {width}", Texts(tiles).Count() == 24 && cut.Count == 0, string.Join(" | ", cut));
+                if (a.Length > 0 && lang.Code is "de" or "en" or "el") Shot(w, System.IO.Path.Combine(a[0], $"tiles-{lang.Code}-{width}.png"));
+            }
+        w.Width = 1320;
         L.Set("en", save: false);
         if (a.Length > 0) Shot(w, System.IO.Path.Combine(a[0], "about-button.png"));
 

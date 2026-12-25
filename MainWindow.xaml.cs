@@ -12,6 +12,16 @@ using Microsoft.Win32;
 namespace MoneyAppDesktop;
 
 public sealed record Tile(string Label, string Value, string Note, Brush NoteBrush, string? Tip = null);
+/// <summary>Tiles side by side, or in two rows if they would get too narrow.</summary>
+public sealed class TilePanel : System.Windows.Controls.Primitives.UniformGrid
+{
+    protected override Size MeasureOverride(Size available)
+    {
+        int rows = InternalChildren.Count > 0 && available.Width / InternalChildren.Count < 145 ? 2 : 1;
+        if (Rows != rows) Rows = rows;
+        return base.MeasureOverride(available);
+    }
+}
 public sealed record BarItem(string Name, string Value, string Tip, GridLength Fill, GridLength Rest);
 public sealed record AccountRow(string Name, decimal Balance, decimal Change)
 {

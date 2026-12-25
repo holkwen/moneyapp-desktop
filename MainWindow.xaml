@@ -78,12 +78,16 @@
       <Setter Property="Fill" Value="Transparent"/>
     </Style>
     <DataTemplate x:Key="TileCard">
-      <Border Style="{StaticResource Card}" ToolTip="{Binding Tip}">
-        <StackPanel>
-          <TextBlock Text="{Binding Label}" Style="{StaticResource Quiet}"/>
-          <TextBlock Text="{Binding Value}" FontSize="25" FontWeight="SemiBold" Foreground="{DynamicResource Viz.Ink}" Margin="0,2"/>
-          <TextBlock Text="{Binding Note}" Foreground="{Binding NoteBrush}" FontSize="12"/>
-        </StackPanel>
+      <!-- long texts wrap; the shared heights keep the amounts of all tiles on one line -->
+      <Border Style="{StaticResource Card}" Padding="13,11" ToolTip="{Binding Tip}">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto" SharedSizeGroup="Label"/><RowDefinition Height="Auto" SharedSizeGroup="Value"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <TextBlock Text="{Binding Label}" Style="{StaticResource Quiet}" VerticalAlignment="Top" TextWrapping="Wrap"/>
+          <Viewbox Grid.Row="1" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,2">
+            <TextBlock Text="{Binding Value}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Viz.Ink}"/>
+          </Viewbox>
+          <TextBlock Grid.Row="2" Text="{Binding Note}" Foreground="{Binding NoteBrush}" FontSize="12" TextWrapping="Wrap"/>
+        </Grid>
       </Border>
     </DataTemplate>
     <DataTemplate x:Key="BarRow">
@@ -168,7 +172,7 @@
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="440"/></Grid.ColumnDefinitions>
           <ItemsControl x:Name="Tiles" Grid.ColumnSpan="2" Focusable="False" ItemTemplate="{StaticResource TileCard}">
-            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><local:TilePanel Grid.IsSharedSizeScope="True"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           </ItemsControl>
           <Border Grid.Row="1" Style="{StaticResource Card}">
             <DockPanel>
@@ -333,7 +337,7 @@
             <TextBlock x:Name="InvestmentNote" Style="{StaticResource Quiet}" TextWrapping="Wrap" Text="{local:T 'Shows your holdings, dividends and cash from the transaction exports of your brokers.'}"/>
           </DockPanel>
           <ItemsControl x:Name="InvestmentTiles" Grid.Row="1" Grid.ColumnSpan="2" Focusable="False" ItemTemplate="{StaticResource TileCard}">
-            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><local:TilePanel Grid.IsSharedSizeScope="True"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           </ItemsControl>
           <Border Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource Card}">
             <DockPanel>
