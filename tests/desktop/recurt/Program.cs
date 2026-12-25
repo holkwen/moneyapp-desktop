@@ -25,10 +25,13 @@ class P {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(nint window, System.Text.StringBuilder text, int size);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(nint window, System.Text.StringBuilder text, int size);
   [DllImport("user32.dll")] static extern bool PostMessage(nint window, uint message, nint w, nint l);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(nint window);
   static readonly List<string> asked = [];
+  static int early; // boxes met while Windows was still building them
   static void AnswerBoxes() => new Thread(() => { for (; ; Thread.Sleep(150)) EnumWindows((h, _) => {
       var s = new System.Text.StringBuilder(500); GetClassName(h, s, 500); GetWindowThreadProcessId(h, out int id); if (id != Environment.ProcessId || s.ToString() != "#32770") return true;
-      var texts = new List<string>(); nint ok = 0; EnumChildWindows(h, (c, _) => { var t = new System.Text.StringBuilder(500); GetClassName(c, t, 500); if (ok == 0 && t.ToString() == "Button") ok = c; GetWindowText(c, t, 500); texts.Add(t.ToString()); return true; }, 0);
+      var texts = new List<string>(); nint ok = 0; bool said = false; EnumChildWindows(h, (c, _) => { var t = new System.Text.StringBuilder(500); GetClassName(c, t, 500); bool button = t.ToString() == "Button"; if (ok == 0 && button) ok = c; GetWindowText(c, t, 500); texts.Add(t.ToString()); said |= !button && t.Length > 0; return true; }, 0);
+      if (ok == 0 || !said || !IsWindowVisible(h)) { early++; return true; } // not complete yet: its text would be missed
       lock (asked) asked.Add(string.Join(" ", texts)); PostMessage(ok, 0xF5, 0, 0); Thread.Sleep(300); return false; }, 0); }) { IsBackground = true }.Start();
   static bool Asked(string part) { lock (asked) { bool yes = asked.Any(x => x.Contains(part)); asked.Clear(); return yes; } }
 
@@ -126,7 +129,7 @@ class P {
       Dialog(() => w.ConfirmPayment(Recurring.ToConfirm(L(), now).Single(), w), d => { Check("amount filled in", F<TextBox>(d, "_amount").Text is "350" or "350,00" or "350.00", F<TextBox>(d, "_amount").Text); Press(d, "Save"); }); Check("card paid off", Bal("Card") == 0 && due.Visibility != Visibility.Visible, Bal("Card"));
       File.WriteAllText(Path.Combine(shots, "recurring-pc.json"), Dump(L(), now.AddDays(75)).ToJsonString());
     } catch (Exception x) { Check(x.ToString(), false); }
-    Console.WriteLine($"failures {fails}"); w.Close(); return fails; }
+    Console.WriteLine($"message boxes met too early: {early}"); Console.WriteLine($"failures {fails}"); w.Close(); return fails; }
   static bool Throws(Action f) { try { f(); return false; } catch (InvalidDataException) { return true; } }
   static IEnumerable<JsonObject> Entries(string file, string pw) => JsonNode.Parse((byte[])typeof(BackupFile).GetMethod("Decrypt", Any)!.Invoke(null, [File.ReadAllText(file), pw])!)!["entries"]!.AsArray().Select(e => e!.AsObject());
 }
