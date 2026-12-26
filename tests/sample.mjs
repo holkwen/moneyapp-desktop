@@ -129,6 +129,13 @@ export function sample() {
     const y = years[e.date.slice(0, 4)] ??= { income: 0, expense: 0, invested: 0 }, group = groups[e.category];
     if (e.to) group === "refund" ? y.expense -= e.cents : y.income += e.cents; else group === "investment" ? y.invested += e.cents : y.expense += e.cents;
   }
+  // purchases less sales at the brokers, which contain the savings plans that were entered, but not the last one: it is newer than the export
+  for (const y of Object.keys(years)) {
+    const at1 = tr.filter(t => ["BUY", "SELL"].includes(t.type) && t.date.startsWith(y) && t.date <= "2026-12-18"), at2 = sc.filter(t => ["Purchase", "Plan purchase", "Sale"].includes(t.type) && t.date.startsWith(y));
+    years[y].withBrokers = -at1.reduce((s, t) => s + t.amount - t.fee - t.tax, 0) - at2.reduce((s, t) => s + t.amount, 0) /* the tax is already taken off there */ + (y === "2026" ? 10000 : 0);
+    // the interest of the first broker was entered, its dividends were not; the second one pays 0.41 that was not entered
+    years[y].incomeWithBrokers = years[y].income + tr.filter(t => t.type === "DIVIDEND" && t.date.startsWith(y)).reduce((s, t) => s + t.amount - t.tax, 0) + (y === "2026" ? 41 : 0);
+  }
   for (const y of Object.values(years)) for (const k of Object.keys(y)) y[k] /= 100;
   const expected = { entries: entries.length, openings: Object.keys(openings).length, total: Math.round(Object.values(balances).reduce((s, x) => s + x * 100, 0)) / 100, balances, years, groups,
     wrongAccount: 91.15, typo: 9, cardStart: -50, cardEnd: (-5000 + red.reduce((s, x) => s + x.cents, 0)) / 100 };

@@ -53,7 +53,11 @@ public sealed class BarPanel : Panel
         return size;
     }
 }
-public sealed record BarItem(string Name, string Value, string Tip, GridLength Fill, GridLength Rest);
+public sealed record BarItem(string Name, string Value, string Tip, GridLength Fill, GridLength Rest)
+{
+    public string Category { get; init; } = Name;
+    public Brush Color { get; init; } = Theme.Get("Expense");
+}
 public sealed record AccountRow(string Name, decimal Balance, decimal Change)
 {
     public string Code { get; init; } = "";
@@ -181,9 +185,7 @@ public partial class MainWindow : Window
         _busy = was;
         UpdateStatus();
         ShowDue(0);
-        BuildYears();
-        RefreshAll();
-        RefreshInvestments();
+        RefreshInvestments(); // and everything else, as the broker data counts there, too
         RefreshBank();
     }
 
@@ -268,9 +270,7 @@ public partial class MainWindow : Window
 
         UpdateStatus();
         ShowDue(added);
-        BuildYears();
-        RefreshAll();
-        RefreshInvestments();
+        RefreshInvestments(); // and everything else, as the broker data counts there, too
         RefreshBank();
         return true;
     }
@@ -363,7 +363,7 @@ public partial class MainWindow : Window
     private void RefreshAll()
     {
         if (_ledger is not { } ledger || Selected is not { } period) return;
-        var months = ledger.Months(period);
+        var months = Months(ledger, period);
         var axis = months.Select(m => m.Month).ToList();
         PeriodText.Text = $"{period.From:d} – {period.To:d}";
 
@@ -371,18 +371,87 @@ public partial class MainWindow : Window
                              new(L.T("Expenses"), "Expense", months.Select(m => m.Expense).ToList()));
         var outlook = period.To >= ledger.Last ? Known(ledger) : null; // in earlier periods, nothing is to come
         BalanceChart.Show(axis, new Series(L.T("Total balance"), "Accent", months.Select(m => m.NetWorth).ToList()));
-        MonthsGrid.ItemsSource = months.Reverse().ToList();
+        MonthsGrid.ItemsSource = months.AsEnumerable().Reverse().ToList();
 
         BuildNow(ledger);
         BuildTiles(ledger, period);
         BuildAccounts(ledger, period, outlook);
-        var top = Groups(ledger.In(period).Where(t => t.Flow == Flow.Expense), t => t.Category, null);
-        double max = top.Count == 0 ? 1 : Math.Max(1, (double)top[0].Amount);
-        TopCategories.ItemsSource = top.Where(g => g.Amount > 0).Take(10).Select(g => new BarItem(g.Name, Money.Whole(g.Amount),
-            L.F("{0}: {1}, {2:P1} of expenses, {3:N0} entries", g.Name, Money.Full(g.Amount), g.Share, g.Count),
-            new GridLength((double)g.Amount, GridUnitType.Star), new GridLength(Math.Max(0, max - (double)g.Amount), GridUnitType.Star))).ToList();
+        BuildTop(ledger, period);
         BuildCategories();
         RefreshTransactions();
+    }
+
+    private void OnTopChanged(object sender, RoutedEventArgs e) { if (_ledger is { } ledger && Selected is { } period) BuildTop(ledger, period); }
+
+    /// <summary>The largest categories of expenses, or the sources of income: these by subcategory, such as salary and dividends.</summary>
+    private void BuildTop(Ledger ledger, Period period)
+    {
+        bool income = TopIncome.IsChecked == true;
+        var items = Counted(ledger, income ? Flow.Income : Flow.Expense).Where(t => period.Contains(t.Date)).ToList();
+        var top = Groups(items, t => income ? Source(t) : t.Category, null);
+        var category = items.GroupBy(t => income ? Source(t) : t.Category).ToDictionary(g => g.Key, g => g.GroupBy(t => t.Category).MaxBy(c => c.Count())!.Key);
+        double max = top.Count == 0 ? 1 : Math.Max(1, (double)top[0].Amount);
+        TopCategories.ItemsSource = top.Where(g => g.Amount > 0).Take(10).Select(g => new BarItem(g.Name, Money.Whole(g.Amount),
+            income ? $"{g.Name}: {Money.Full(g.Amount)}, {L.F("{0:P1} of income", g.Share)}" : L.F("{0}: {1}, {2:P1} of expenses, {3:N0} entries", g.Name, Money.Full(g.Amount), g.Share, g.Count),
+            new GridLength((double)g.Amount, GridUnitType.Star), new GridLength(Math.Max(0, max - (double)g.Amount), GridUnitType.Star)) { Category = category[g.Name], Color = Theme.Get(income ? "Income" : "Expense") }).ToList();
+    }
+
+    private (Ledger?, Portfolio?) _investedOf;
+    private Investing _invested = new([], []);
+    private List<Transaction> _brokerIncome = [];
+
+    /// <summary>What was invested, also at the brokers.</summary>
+    private Investing Invested(Ledger ledger)
+    {
+        if (_investedOf != (ledger, _portfolio)) (_invested, _brokerIncome, _investedOf) = (Investing.Of(ledger, _portfolio), Investing.Income(ledger, _portfolio), (ledger, _portfolio));
+        return _invested;
+    }
+
+    /// <summary>Everything that counts as this flow: entries, and what only the broker data has.</summary>
+    private IEnumerable<Transaction> Counted(Ledger ledger, Flow flow)
+    {
+        var invested = Invested(ledger);
+        if (flow == Flow.Investment) return invested.All;
+        var entries = ledger.Entries.Where(t => t.Flow == flow);
+        return flow == Flow.Income ? entries.Concat(_brokerIncome) : entries;
+    }
+
+    private decimal Sum(Ledger ledger, Period period, Flow flow) => Ledger.Total(Counted(ledger, flow).Where(t => period.Contains(t.Date)), flow);
+
+    private static string Source(Transaction t) => t.Subcategory.Length > 0 ? t.Subcategory : t.Category;
+
+    /// <summary>The balances are those of the accounts, which do not contain what only the broker data has.</summary>
+    private List<MonthRow> Months(Ledger ledger, Period period)
+    {
+        ILookup<DateOnly, decimal> By(Flow flow) => Counted(ledger, flow).Where(t => period.Contains(t.Date)).ToLookup(t => new DateOnly(t.Date.Year, t.Date.Month, 1), t => t.FlowAmount);
+        var (income, invested) = (By(Flow.Income), By(Flow.Investment));
+        return ledger.Months(period).Select(m => m with { Income = income[m.Month].Sum(), Invested = invested[m.Month].Sum() }).ToList();
+    }
+
+    private string Until(Portfolio p) => $"{L.T("Exports up to")}: {string.Join(", ", p.Until.OrderBy(u => u.Key).Select(u => $"{u.Key} {u.Value:d}"))}";
+
+    /// <summary>What the income consists of.</summary>
+    private string? IncomeTip(Ledger ledger, Period period)
+    {
+        var lines = Groups(Counted(ledger, Flow.Income).Where(t => period.Contains(t.Date)), Source, null).Take(12).Select(g => $"{g.Name}: {Money.Full(g.Amount)}").ToList();
+        if (_portfolio is { } p) lines.Add(Until(p));
+        return lines.Count == 0 ? null : string.Join("\n", lines);
+    }
+
+    /// <summary>With broker data: where the figure comes from, and how far that data goes.</summary>
+    private Tile InvestedTile(Ledger ledger, Period period)
+    {
+        var invested = Invested(ledger);
+        string? tip = null;
+        string note = L.T("part of what you saved");
+        if (_portfolio is { } p)
+        {
+            var trades = invested.Trades.Where(t => period.Contains(t.Date)).ToLookup(t => t.Category, t => t.Amount);
+            note = L.T("purchases less sales");
+            tip = string.Join("\n", p.Brokers.Select(b => $"{b}: {Money.Full(trades[b].Sum())}").Append(L.F("Other investment entries: {0}", Money.Full(invested.Own.Where(t => period.Contains(t.Date)).Sum(t => t.Amount))))
+                .Append(Until(p)));
+        }
+        return new(L.T("Invested"), Money.Whole(invested.Sum(period)), note, Theme.Get("Ink2"), tip);
     }
 
     /// <summary>The top of the overview: how things stand now, whatever period is selected.</summary>
@@ -404,13 +473,13 @@ public partial class MainWindow : Window
     private void BuildTiles(Ledger ledger, Period period)
     {
         var earlier = ledger.Comparison(period);
-        decimal income = ledger.Sum(period, Flow.Income), expense = ledger.Sum(period, Flow.Expense), invested = ledger.Sum(period, Flow.Investment);
+        decimal income = Sum(ledger, period, Flow.Income), expense = ledger.Sum(period, Flow.Expense);
         decimal refunds = ledger.In(period).Where(t => t.Kind == Kind.Refund).Sum(t => t.Amount);
         var quiet = Theme.Get("Ink2");
 
         Tile WithChange(string label, decimal value, Flow flow, bool upIsGood)
         {
-            decimal before = earlier == null ? 0 : ledger.Sum(earlier, flow);
+            decimal before = earlier == null ? 0 : Sum(ledger, earlier, flow);
             if (before <= 0) return new(label, Money.Whole(value), L.T("No earlier year to compare"), quiet);
             decimal change = (value - before) / before;
             string arrow = change > 0 ? "▲" : change < 0 ? "▼" : "=";
@@ -422,10 +491,10 @@ public partial class MainWindow : Window
         int days = period.To.DayNumber - period.From.DayNumber + 1;
         Tiles.ItemsSource = new[]
         {
-            WithChange(L.T("Income"), income, Flow.Income, true),
+            WithChange(L.T("Income"), income, Flow.Income, true) with { Tip = IncomeTip(ledger, period) },
             WithChange(L.T("Expenses"), expense, Flow.Expense, false),
             new Tile(L.T("Saved"), Money.Whole(saved), income > 0 ? L.F("{0:P1} of income", saved / income) : "", quiet),
-            new Tile(L.T("Invested"), Money.Whole(invested), L.T("part of what you saved"), quiet),
+            InvestedTile(ledger, period),
             new Tile(L.T("Average spent per day"), Money.Full(expense / days), L.F("after {0} refunds", Money.Whole(refunds)), quiet),
         };
     }
@@ -486,8 +555,8 @@ public partial class MainWindow : Window
         if (_ledger is not { } ledger || Selected is not { } period) return;
         string? keep = (Categories.SelectedItem as GroupRow)?.Name;
         var earlier = ledger.Comparison(period);
-        var rows = Groups(ledger.In(period).Where(t => t.Flow == SelectedFlow), t => t.Category,
-            earlier == null ? null : ledger.In(earlier).Where(t => t.Flow == SelectedFlow).ToLookup(t => t.Category));
+        var rows = Groups(Counted(ledger, SelectedFlow).Where(t => period.Contains(t.Date)), t => t.Category,
+            earlier == null ? null : Counted(ledger, SelectedFlow).Where(t => earlier.Contains(t.Date)).ToLookup(t => t.Category));
         EarlierColumn.Visibility = earlier == null ? Visibility.Collapsed : Visibility.Visible;
         CompareText.Text = earlier == null ? L.T("Double-click a row to see its transactions")
             : L.F("Year earlier = {0:d} – {1:d}", earlier.From, earlier.To);
@@ -507,7 +576,7 @@ public partial class MainWindow : Window
             Subcategories.ItemsSource = null;
             return;
         }
-        var items = ledger.In(period).Where(t => t.Flow == SelectedFlow && t.Category == row.Name).ToList();
+        var items = Counted(ledger, SelectedFlow).Where(t => period.Contains(t.Date) && t.Category == row.Name).ToList();
         var months = ledger.Months(period).Select(m => m.Month).ToList();
         var sums = items.ToLookup(t => new DateOnly(t.Date.Year, t.Date.Month, 1), t => t.FlowAmount);
         CategoryTitle.Text = L.F("{0} by month, average {1}", row.Name, Money.Full(row.Amount / months.Count));
@@ -519,21 +588,21 @@ public partial class MainWindow : Window
     {
         if (_ledger is not { } ledger) return;
         var years = Enumerable.Range(ledger.First.Year, ledger.Last.Year - ledger.First.Year + 1).ToList();
-        YearRow Row(string name, Func<Transaction, decimal> value)
+        YearRow Row(string name, IEnumerable<Transaction> items)
         {
-            var sums = new decimal[years.Count];
-            foreach (var t in ledger.Entries) sums[t.Date.Year - years[0]] += value(t);
+            var by = items.ToLookup(t => t.Date.Year, t => t.FlowAmount);
+            var sums = years.Select(y => by[y].Sum()).ToArray();
             return new(name, sums, sums.Sum());
         }
+        var (income, expenses) = (Row(L.T("All income"), Counted(ledger, Flow.Income)), Row(L.T("All expenses, refunds deducted"), Counted(ledger, Flow.Expense)));
         var rows = new List<YearRow>
         {
-            Row(L.T("All income"), t => t.Flow == Flow.Income ? t.Amount : 0),
-            Row(L.T("All expenses, refunds deducted"), t => t.Flow == Flow.Expense ? t.FlowAmount : 0),
-            Row(L.T("Saved"), t => t.Flow is Flow.Income or Flow.Expense ? t.Signed : 0),
-            Row(L.T("of which invested"), t => t.Flow == Flow.Investment ? t.Amount : 0),
+            income, expenses,
+            new(L.T("Saved"), income.Values.Zip(expenses.Values, (i, x) => i - x).ToArray(), income.Total - expenses.Total),
+            Row(L.T("Invested"), Counted(ledger, Flow.Investment)),
         };
-        rows.AddRange(ledger.Entries.Where(t => t.Flow == Flow.Expense).Select(t => t.Category).Distinct()
-            .Select(c => Row(c, t => t.Flow == Flow.Expense && t.Category == c ? t.FlowAmount : 0)).OrderByDescending(r => r.Total));
+        rows.AddRange(Counted(ledger, Flow.Income).GroupBy(Source).Select(g => Row($"{L.T("Income")}: {g.Key}", g)).OrderByDescending(r => r.Total));
+        rows.AddRange(Counted(ledger, Flow.Expense).GroupBy(t => t.Category).Select(g => Row(g.Key, g)).OrderByDescending(r => r.Total));
 
         DataGridTextColumn Number(string header, string path) => new()
         {
@@ -544,11 +613,11 @@ public partial class MainWindow : Window
         YearsGrid.Columns.Clear();
         YearsGrid.Columns.Add(new DataGridTextColumn
         {
-            Header = L.T("Expense category"), Binding = new Binding("Name"), Width = new DataGridLength(1, DataGridLengthUnitType.Star), ElementStyle = (Style)FindResource("Cell"),
+            Header = L.T("Category"), Binding = new Binding("Name"), Width = new DataGridLength(1, DataGridLengthUnitType.Star), ElementStyle = (Style)FindResource("Cell"),
         });
         for (int i = 0; i < years.Count; i++) YearsGrid.Columns.Add(Number(years[i].ToString(CultureInfo.InvariantCulture), $"Values[{i}]"));
         YearsGrid.Columns.Add(Number(L.T("Total"), "Total"));
-        YearsGrid.CanUserSortColumns = false; // the first four rows are totals and must stay on top
+        YearsGrid.CanUserSortColumns = false; // the first four rows are totals and must stay on top, then income by source
         YearsGrid.ItemsSource = rows;
         YearsNote.Text = L.F("Always shows every year. Data runs from {0:d} to {1:d}, so the first and last years may be partial.", ledger.First, ledger.Last);
     }
@@ -649,6 +718,7 @@ public partial class MainWindow : Window
     /// <summary>Shows the entries behind a row of the Categories tab.</summary>
     private void ShowCategory(string category, string? subcategory = null, DateOnly? month = null)
     {
+        if (!_ledger!.Entries.Any(t => t.Flow == SelectedFlow && t.Category == category && (subcategory == null || t.Subcategory == subcategory))) { Tabs.SelectedItem = InvestmentsTab; return; } // only the broker data has it
         var kinds = _ledger!.Entries.Where(t => t.Flow == SelectedFlow && t.Category == category).Select(t => t.Kind).Distinct().ToList();
         ShowTransactions(kinds.Count == 1 ? kinds[0] : null, category, subcategory, month: month);
     }
@@ -698,7 +768,7 @@ public partial class MainWindow : Window
     private void OnBarClick(object sender, RoutedEventArgs e)
     {
         _busy = true;
-        FlowBox.SelectedIndex = 0;
+        FlowBox.SelectedIndex = TopIncome.IsChecked == true ? 1 : 0;
         _busy = false;
         BuildCategories();
         string name = (string)((Button)sender).Tag;

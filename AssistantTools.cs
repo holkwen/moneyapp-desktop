@@ -22,12 +22,20 @@ public sealed partial class AssistantTools(Ledger ledger, IReadOnlyList<(BankDat
 
     private readonly HashSet<decimal> _known = [];
     public List<Evidence> Evidence { get; } = [];
+    private readonly Investing _invested = Investing.Of(ledger, portfolio);
+
+    private readonly List<Transaction> _income = Investing.Income(ledger, portfolio);
+
+    /// <summary>Investments include the trades at the brokers, and income the dividends and interest there, which are not entries of the app.</summary>
+    private IEnumerable<Transaction> Source(string what) => what switch { "investments" => _invested.All, "income" or "saved" => ledger.Entries.Concat(_income), _ => ledger.Entries };
+    /// <summary>Null if some of it is not an entry, as the entries alone would have another sum.</summary>
+    private static Func<Transaction, bool>? Behind(IEnumerable<Transaction> items, Func<Transaction, bool> filter) => items.Any(t => t.AtBroker) ? null : filter;
 
     // ---- what the model is told ----
 
     public string Instructions()
     {
-        var categories = ledger.Entries.Where(t => t.Flow != Flow.None).GroupBy(t => t.Category).OrderByDescending(g => g.Count())
+        var categories = ledger.Entries.Concat(_income).Where(t => t.Flow != Flow.None).GroupBy(t => t.Category).OrderByDescending(g => g.Count())
             .Select(g => $"{g.Key}: {string.Join(", ", g.Where(t => t.Subcategory.Length > 0).GroupBy(t => t.Subcategory).OrderByDescending(s => s.Count()).Select(s => s.Key))}");
         return $"""
             You answer questions about a household book. Amounts are in {(Money.Code.Length == 0 ? "several currencies" : Money.Code)}. Today is {today:yyyy-MM-dd}; the current month and year are not over. The entries run from {ledger.First:yyyy-MM-dd} to {ledger.Last:yyyy-MM-dd}.
@@ -64,7 +72,7 @@ public sealed partial class AssistantTools(Ledger ledger, IReadOnlyList<(BankDat
         JsonObject What() => One("expenses", "income", "investments", "saved");
         var list = new JsonArray
         {
-            Tool("totals", "Adds up expenses (refunds already deducted), income, investments, or saved (income minus expenses) for a period, with the average per month and, with group_by, the sum, share and number of entries of each group.",
+            Tool("totals", "Adds up expenses (refunds already deducted), income, investments, or saved (income minus expenses) for a period, with the average per month and, with group_by, the sum, share and number of entries of each group." + (hasPortfolio ? " Investments are purchases less sales at the brokers, with the broker as category and the security as subcategory, and other investment entries. Income includes dividends and interest at the brokers." : ""),
                 Filter(new() { ["what"] = What(), ["from"] = Text("yyyy-mm-dd"), ["to"] = Text("yyyy-mm-dd"), ["group_by"] = One("none", "category", "subcategory", "month", "year") }), "what", "from", "to"),
             Tool("compare", "Compares two periods: both sums, the difference (second minus first) and the change in percent, also for each group. The largest changes come first.",
                 Filter(new() { ["what"] = What(), ["first_from"] = Text("yyyy-mm-dd"), ["first_to"] = Text("yyyy-mm-dd"), ["second_from"] = Text("yyyy-mm-dd"), ["second_to"] = Text("yyyy-mm-dd"), ["group_by"] = One("none", "category", "subcategory") }),
@@ -134,7 +142,7 @@ public sealed partial class AssistantTools(Ledger ledger, IReadOnlyList<(BankDat
     private (string, string?) Find(string name)
     {
         static bool Same(string a, string b) => a.Equals(b, StringComparison.CurrentCultureIgnoreCase);
-        var all = ledger.Entries.Select(t => (t.Category, t.Subcategory)).Distinct().ToList();
+        var all = ledger.Entries.Concat(_invested.Trades).Concat(_income).Select(t => (t.Category, t.Subcategory)).Distinct().ToList();
         // an exact spelling wins: there are categories that differ only in upper and lower case
         if (all.Any(c => c.Category == name)) return (name, null);
         var parts = name.Split('/', 2, StringSplitOptions.TrimEntries);
@@ -191,7 +199,7 @@ public sealed partial class AssistantTools(Ledger ledger, IReadOnlyList<(BankDat
         var (from, to) = Range(a);
         var (fits, text) = Filter(a);
         bool All(Transaction t) => t.Date >= from && t.Date <= to && Counts(t, what) && fits(t);
-        var items = ledger.Entries.Where(All).ToList();
+        var items = Source(what).Where(All).ToList();
         decimal total = items.Sum(amount);
         int months = (to.Year - from.Year) * 12 + to.Month - from.Month + 1;
         var result = new JsonObject { ["total"] = total, ["number_of_entries"] = items.Count };
@@ -212,7 +220,7 @@ public sealed partial class AssistantTools(Ledger ledger, IReadOnlyList<(BankDat
             if (groups.Count > shown.Count) result["groups_not_shown"] = groups.Count - shown.Count;
             rows = shown.Select(g => new EvidenceRow(g.Name, Money.Full(g.Sum))).ToList();
         }
-        Evidence.Add(new($"{title}  ·  {Say(from, to)}{text}", Money.Full(total), Shorten(rows), All));
+        Evidence.Add(new($"{title}  ·  {Say(from, to)}{text}", Money.Full(total), Shorten(rows), Behind(items, All)));
         return result;
     }
 
@@ -225,7 +233,7 @@ public sealed partial class AssistantTools(Ledger ledger, IReadOnlyList<(BankDat
         var (fits, text) = Filter(a);
         bool First(Transaction t) => t.Date >= from1 && t.Date <= to1 && Counts(t, what) && fits(t);
         bool Second(Transaction t) => t.Date >= from2 && t.Date <= to2 && Counts(t, what) && fits(t);
-        var (one, two) = (ledger.Entries.Where(First).ToList(), ledger.Entries.Where(Second).ToList());
+        var (one, two) = (Source(what).Where(First).ToList(), Source(what).Where(Second).ToList());
         static JsonObject Pair(decimal x, decimal y) => new() { ["first"] = x, ["second"] = y, ["difference"] = y - x, ["change_percent"] = Percent(y - x, Math.Abs(x)) };
         decimal sum1 = one.Sum(amount), sum2 = two.Sum(amount);
         var result = Pair(sum1, sum2);
@@ -244,7 +252,7 @@ public sealed partial class AssistantTools(Ledger ledger, IReadOnlyList<(BankDat
             }).ToArray());
             rows = groups.Select(g => new EvidenceRow(g.Name, $"{g.First:N2} → {Money.Full(g.Second)}   ({Change(g.Second - g.First)})")).ToList();
         }
-        Evidence.Add(new($"{title}  ·  {Say(from1, to1)} → {Say(from2, to2)}{text}", $"{sum1:N2} → {Money.Full(sum2)}   ({Change(sum2 - sum1)})", Shorten(rows), t => First(t) || Second(t)));
+        Evidence.Add(new($"{title}  ·  {Say(from1, to1)} → {Say(from2, to2)}{text}", $"{sum1:N2} → {Money.Full(sum2)}   ({Change(sum2 - sum1)})", Shorten(rows), Behind(one.Concat(two), t => First(t) || Second(t))));
         return result;
     }
 

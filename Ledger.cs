@@ -20,6 +20,8 @@ public sealed record Transaction(
     // Amount is the value in the main currency. On an account in another one, this is what really moved there, as in the file.
     public decimal? FromAmount { get; init; }
     public decimal? ToAmount { get; init; }
+    /// <summary>A line of the broker data that counts as investment or income. It is not an entry of the app.</summary>
+    public bool AtBroker { get; init; }
     public string FromCode { get; init; } = "";
     public string ToCode { get; init; } = "";
     /// <summary>The change of an account's balance, in its own currency.</summary>

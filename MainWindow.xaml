@@ -90,6 +90,23 @@
       <Setter Property="StrokeLineJoin" Value="Round"/>
       <Setter Property="Fill" Value="Transparent"/>
     </Style>
+    <!-- two choices side by side -->
+    <Style x:Key="Segment" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{DynamicResource Viz.Ink2}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Face" CornerRadius="6" Padding="8,1" Background="Transparent" BorderThickness="1" BorderBrush="Transparent"><ContentPresenter/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="Face" Property="Background" Value="{DynamicResource Viz.Surface}"/><Setter Property="Foreground" Value="{DynamicResource Viz.Accent}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Viz.Accent}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <!-- tabs as rounded buttons -->
     <Style x:Key="PillTab" TargetType="TabItem">
       <Setter Property="Template">
@@ -175,7 +192,7 @@
       </Border>
     </DataTemplate>
     <DataTemplate x:Key="BarRow">
-      <Button Click="OnBarClick" Tag="{Binding Name}" Background="Transparent" BorderThickness="0" Padding="4,1" MinHeight="0"
+      <Button Click="OnBarClick" Tag="{Binding Category}" Background="Transparent" BorderThickness="0" Padding="4,1" MinHeight="0"
               HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ToolTip="{Binding Tip}" Cursor="Hand">
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -187,7 +204,7 @@
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="{Binding Fill}"/><ColumnDefinition Width="{Binding Rest}"/>
             </Grid.ColumnDefinitions>
-            <Border Background="{DynamicResource Viz.Expense}" CornerRadius="3" MinWidth="6"/>
+            <Border Background="{Binding Color}" CornerRadius="3" MinWidth="6"/>
           </Grid>
         </Grid>
       </Button>
@@ -325,7 +342,15 @@
             </Border>
             <Border Grid.Column="1" Style="{StaticResource Card}">
               <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="{local:T 'Largest expense categories'}" Style="{StaticResource Heading}" Margin="0,0,0,6"/>
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                  <TextBlock Text="{local:T 'Largest categories'}" Style="{StaticResource Heading}" VerticalAlignment="Center" Margin="0,0,10,2"/>
+                  <Border CornerRadius="8" Background="{DynamicResource Viz.Grid}" Padding="2" Margin="0,0,0,2">
+                    <StackPanel Orientation="Horizontal">
+                      <RadioButton x:Name="TopExpenses" Style="{StaticResource Segment}" Content="{local:T 'Expenses'}" IsChecked="True"/>
+                      <RadioButton x:Name="TopIncome" Style="{StaticResource Segment}" Content="{local:T 'Income'}" Checked="OnTopChanged" Unchecked="OnTopChanged"/>
+                    </StackPanel>
+                  </Border>
+                </WrapPanel>
                 <ItemsControl x:Name="TopCategories" ItemTemplate="{StaticResource BarRow}" Focusable="False" Margin="-4,0">
                   <ItemsControl.ItemsPanel><ItemsPanelTemplate><local:BarPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 </ItemsControl>
@@ -494,7 +519,7 @@
               <DataGridTextColumn Header="{local:T 'Income'}" Binding="{Binding Income, StringFormat=N2}" Width="140" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
               <DataGridTextColumn Header="{local:T 'Expenses'}" Binding="{Binding Expense, StringFormat=N2}" Width="140" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
               <DataGridTextColumn Header="{local:T 'Saved'}" Binding="{Binding Saved, StringFormat=N2}" Width="140" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
-              <DataGridTextColumn Header="{local:T 'of which invested'}" Binding="{Binding Invested, StringFormat=N2}" Width="140" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
+              <DataGridTextColumn Header="{local:T 'Invested'}" Binding="{Binding Invested, StringFormat=N2}" Width="140" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
               <DataGridTextColumn Header="{local:T 'Total balance'}" Binding="{Binding NetWorth, StringFormat=N2}" Width="140" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
             </DataGrid.Columns>
           </DataGrid>

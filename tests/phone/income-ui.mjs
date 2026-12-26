@@ -2,7 +2,7 @@
 import { fileURLToPath } from "node:url";
 import { actions, SLOW } from "./page.mjs";
 import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync, readdirSync, rmSync, renameSync } from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, renameSync } from "node:fs";
 const [csv, S] = process.argv.slice(2);
 const shots = S + "/uishots", dl = S + "/dli", profile = S + "/edge-profile-i";
 for (const d of [dl, profile]) rmSync(d, { recursive: true, force: true });
@@ -52,7 +52,7 @@ try {
   await topic(1); t = await a.text(); check("income page", /Income by category/.test(t) && /Income, last 12 months/.test(t) && !/Expenses by category/.test(t), t);
   const total = num(/Income\s+([\d.,]+)/.exec(t)[1]), parts = await a.js("[...document.querySelectorAll('.bar:not(.inner) .num')].map(x=>x.innerText)"); check("income categories add up", Math.abs(parts.reduce((x, y) => x + num(y), 0) - total) <= parts.length, parts + " / " + total); await a.js("document.querySelector('.bar').click()"); await sleep(200); await a.shot("j1-income");
   await a.js("document.querySelector('.bar.inner').click()"); await sleep(300); check("income entries in the history", !/^0 entries/m.test(await a.text()) && (await a.js("[...document.querySelectorAll('#view .row .num')].every(x=>x.innerText.startsWith('+'))")), await a.text()); await a.click("Reports"); check("income stays chosen", /Income by category/.test(await a.text()));
-  await topic(2); t = await a.text(); check("saved", /Saved, last 12 months/.test(t) && !/by category/.test(t), t); await a.shot("j2-saved"); await a.click("Year"); await sleep(200); check("saved by year", (await a.text()).includes(`Saved by month in ${new Date().getFullYear()}`)); await a.js("document.querySelector('[aria-label=Earlier]').click()"); await sleep(200); await a.shot("j3-year");
+  await topic(2); t = await a.text(); check("saved", /Saved, last 12 months/.test(t) && !/by category/.test(t), t); await a.shot("j2-saved"); await a.click("Year"); await sleep(200); check("saved by year", (await a.text()).includes(`Saved by month in ${new Date().getFullYear()}`)); await a.js("document.querySelector('[aria-label=Earlier]').click()"); await sleep(200); await a.shot("j3-year"); t = await a.text(); const year = JSON.parse(readFileSync(S + "/sample/expected.json", "utf8")).years[/^\d{4}$/m.exec(t)[0]]; check("dividends count as income", !year || num(/Income\s+([\d.,]+)/.exec(t)[1]) === year.incomeWithBrokers, t); check("invested, with the brokers", !year || /Purchases less sales/.test(t) && num(/Invested\s+Purchases less sales\s+([\d.,]+)/.exec(t)[1]) === year.withBrokers, t);
   const b = await device(true); await b.go(); await b.file("Restore a backup", S + "/shots/r.moneyapp.records"); await b.type("#open-password", "test-password-123"); await b.click("Open"); await sleep(1200); await b.click("Restore this backup"); await sleep(1500); await b.click("Add"); await b.type("#amount", "99999"); await b.click("Lebensmittel"); await b.click("Save"); await b.click("Reports"); check("hint in a running month", /not over yet/.test(await b.text())); await b.js("document.querySelectorAll('#topics button')[2].click()"); await sleep(6200); await b.shot("j4-dark");
 } catch (x) { check("threw " + x.stack, false); }
 check("no script errors", problems.length === 0, problems.join("\n")); console.log("failures", fails); stop(fails ? 1 : 0);

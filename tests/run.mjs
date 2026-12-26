@@ -50,7 +50,7 @@ if (build.code) { report("build", build); console.log(build.text.split("\n").fil
 const desktop = (n, ...args) => { const settings = join(out, "settings-" + n); cpSync(here + "/rules/banks", settings + "/bank-rules", { recursive: true }); cpSync(here + "/rules/brokers", settings + "/broker-rules", { recursive: true }); return run(`${here}/desktop/${n}/bin/Release/net10.0-windows/${n}.exe`, args, { env: { ...process.env, MONEYAPP_DESKTOP_SETTINGS: settings, MONEYAPP_DESKTOP_LANGUAGE: "en" } }); };
 const old = [data + "/old-export.txt", data + "/encrypted.db.txt"];
 const jobs = {
-  catt: [files.c + ".moneyapp", shots], rect: [files.r + ".moneyapp", shots, ...brokers, csv], // first, as the phone's tests wait for them
+  catt: [files.c + ".moneyapp", shots], rect: [files.r + ".moneyapp", shots, ...brokers, csv, data + "/expected.json", phone + "/invested-cases.json"], // first, as the phone's tests wait for them
   harness: [csv, ...old, shots, files.money + ".moneyapp", password, data + "/expected.json"], newt: [shots], curt: [shots], recurt: [shots, phone + "/recurring-cases.json"], guidet: [shots + "/usd.moneyapp", password, shots, dollars + "/Musterbank_2025.csv", dollars + "/Musterbank_2026.csv"], loct: [shots],
   bankt: [csv, shots, ...banks], editt: [files.e + ".moneyapp", shots, ...banks], invt: [csv, shots, ...brokers, ...banks],
   hellot: [files.h + ".moneyapp", shots], pricet: ["fake", shots, csv, ...brokers], askt: [shots, csv, blue], visat: [csv, shots, files.v + ".moneyapp", blue, red, String(expected.cardEnd), ...banks], tradet: [shots, csv, ...brokers], rulet: [csv, shots, banks[0]],

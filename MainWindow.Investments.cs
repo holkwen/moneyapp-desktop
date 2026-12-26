@@ -280,13 +280,14 @@ public partial class MainWindow
     {
         StoreButton.Visibility = CanStore && !_fromFile && _portfolio != null ? Visibility.Visible : Visibility.Collapsed;
         if (PricesButton.IsEnabled) UpdatePricesButtonLabel();
+        _portfolio?.SetPrices(_prices);
+        BuildYears(); // what is at the brokers counts there, too
+        RefreshAll();
         if (_portfolio is not { } p)
         {
             (InvestmentTiles.ItemsSource, HoldingsGrid.ItemsSource, BrokersGrid.ItemsSource) = (null, null, null);
             return;
         }
-        p.SetPrices(_prices);
-        if (_ledger is { } ledger) BuildNow(ledger);
         var quiet = Theme.Get("Ink2");
         var open = p.Holdings.Where(h => h.IsOpen).ToList();
         var priced = open.Where(h => h.Now != null).ToList();

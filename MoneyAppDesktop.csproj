@@ -6,7 +6,7 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Product>MoneyApp Desktop</Product>
     <AssemblyTitle>MoneyApp Desktop</AssemblyTitle>
-    <Version>1.8.0</Version>
+    <Version>1.9.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
