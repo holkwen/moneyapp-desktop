@@ -198,11 +198,15 @@
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 
     <DockPanel Margin="14,12,14,4" LastChildFill="False">
-      <TextBlock Text="{local:T 'Period'}" Style="{StaticResource Quiet}" Margin="0,0,8,0"/>
-      <ComboBox x:Name="PeriodBox" Width="170" SelectionChanged="OnPeriodChanged"/>
-      <TextBlock x:Name="PeriodText" Style="{StaticResource Quiet}" Margin="12,0"/>
       <Button x:Name="DueButton" Click="OnRecurring" Visibility="Collapsed" Margin="0,0,12,0"/>
-      <Button x:Name="LowButton" Click="OnRecurring" Visibility="Collapsed" Margin="0,0,12,0"/>
+      <Button x:Name="LowButton" Click="OnRecurring" Visibility="Collapsed" Margin="0,0,12,0" AutomationProperties.Name="{Binding Text, ElementName=LowText}">
+        <StackPanel Orientation="Horizontal">
+          <Viewbox Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center"><Canvas Width="24" Height="24">
+            <Path Style="{StaticResource IconPath}" Stroke="{DynamicResource Viz.Warn}" StrokeThickness="2.2" Data="M21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3 M12 9v4 M12 17h.01"/>
+          </Canvas></Viewbox>
+          <TextBlock x:Name="LowText" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
       <!-- Top toolbar icons from Lucide (https://lucide.dev, ISC license) -->
       <ToggleButton x:Name="SettingsButton" DockPanel.Dock="Right" Padding="8,6" MinWidth="34" Margin="8,0,0,0" IsChecked="{Binding IsOpen, ElementName=SettingsPopup}"
                     AutomationProperties.Name="{local:T 'Settings'}" ToolTip="{local:T 'Settings'}">
@@ -259,8 +263,11 @@
 
     <TabControl x:Name="Tabs" Grid.Row="1" Margin="8,4" Padding="0" Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource PillTab}">
       <TabItem Header="{local:T 'Overview'}">
-        <Grid>
-          <Grid.RowDefinitions><RowDefinition Height="5*" MinHeight="176"/><RowDefinition Height="Auto"/><RowDefinition Height="8*"/></Grid.RowDefinitions>
+        <!-- fills the window; in a low one it scrolls instead of squeezing the cards -->
+        <ScrollViewer x:Name="OverviewScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <Grid MinHeight="620" Height="{Binding ViewportHeight, ElementName=OverviewScroll}">
+          <Grid.RowDefinitions><RowDefinition Height="4*" MinHeight="150"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="8*"/></Grid.RowDefinitions>
+          <!-- how things stand now, whatever period is chosen below -->
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="1.6*"/><ColumnDefinition x:Name="ComingColumn" Width="*"/></Grid.ColumnDefinitions>
             <Border Style="{StaticResource Card}" Background="{DynamicResource Viz.Hero}" CornerRadius="22" Padding="24,16,8,14">
@@ -283,7 +290,13 @@
               </DockPanel>
             </Border>
           </Grid>
-          <Border Grid.Row="1" Style="{StaticResource Card}" Padding="4,12">
+          <!-- everything from here on is about the period; the other tabs that use it show the same choice -->
+          <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="14,6,14,2">
+            <TextBlock Text="{local:T 'Period'}" Style="{StaticResource Quiet}" Margin="0,0,8,0"/>
+            <ComboBox x:Name="PeriodBox" Width="170" SelectionChanged="OnPeriodChanged" AutomationProperties.Name="{local:T 'Period'}"/>
+            <TextBlock x:Name="PeriodText" Style="{StaticResource Quiet}" Margin="12,0"/>
+          </StackPanel>
+          <Border Grid.Row="2" Style="{StaticResource Card}" Padding="4,12">
             <Grid ClipToBounds="True">
               <!-- one pixel too wide, which hides the line after the last figure -->
               <ItemsControl x:Name="Tiles" Focusable="False" ItemTemplate="{StaticResource FigureTile}" Margin="0,0,-1,0">
@@ -291,18 +304,23 @@
               </ItemsControl>
             </Grid>
           </Border>
-          <Grid Grid.Row="2">
+          <Grid Grid.Row="3">
             <Grid.ColumnDefinitions><ColumnDefinition Width="1.25*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="1.25*"/></Grid.ColumnDefinitions>
             <Border Style="{StaticResource Card}">
               <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="{local:T 'Income and expenses by month (refunds deducted)'}" Style="{StaticResource Heading}" TextWrapping="Wrap"/>
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,4,0,0">
+                <ComboBox x:Name="ChartBox" DockPanel.Dock="Top" SelectionChanged="OnChartChanged" FontWeight="SemiBold">
+                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip="{Binding}"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+                <StackPanel x:Name="FlowLegend" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,4,0,0">
                   <Border Width="10" Height="10" CornerRadius="5" Background="{DynamicResource Viz.Income}" Margin="0,0,6,0"/>
                   <TextBlock Text="{local:T 'Income'}" Style="{StaticResource Quiet}" Margin="0,0,14,0"/>
                   <Border Width="10" Height="10" CornerRadius="5" Background="{DynamicResource Viz.Expense}" Margin="0,0,6,0"/>
                   <TextBlock Text="{local:T 'Expenses'}" Style="{StaticResource Quiet}"/>
                 </StackPanel>
-                <local:ColumnChart x:Name="FlowChart"/>
+                <Grid>
+                  <local:ColumnChart x:Name="FlowChart"/>
+                  <local:LineChart x:Name="BalanceChart" Visibility="Collapsed" AutomationProperties.Name="{local:T 'Total balance at month end'}"/>
+                </Grid>
               </DockPanel>
             </Border>
             <Border Grid.Column="1" Style="{StaticResource Card}">
@@ -351,9 +369,20 @@
             </Border>
           </Grid>
         </Grid>
+        </ScrollViewer>
       </TabItem>
 
       <TabItem Header="{local:T 'Transactions'}" x:Name="TransactionsTab">
+        <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="14,6,14,2">
+          <TextBlock Text="{local:T 'Period'}" Style="{StaticResource Quiet}" Margin="0,0,8,0"/>
+          <!-- entries from outside the period, such as those behind an answer: the choice stays as it is and comes back with a click -->
+          <Button x:Name="WideButton" Width="170" Visibility="Collapsed" Click="OnClearFilters" HorizontalContentAlignment="Left" ToolTip="{local:T 'Clear filters'}">
+            <TextBlock><Run Text="{local:T 'All time'}"/><Run Text="  ✕"/></TextBlock>
+          </Button>
+          <ComboBox x:Name="TransactionsPeriod" Width="170" ItemsSource="{Binding ItemsSource, ElementName=PeriodBox}" SelectedIndex="{Binding SelectedIndex, ElementName=PeriodBox, Mode=TwoWay}" AutomationProperties.Name="{local:T 'Period'}"/>
+          <TextBlock x:Name="TransactionsPeriodText" Text="{Binding Text, ElementName=PeriodText}" Style="{StaticResource Quiet}" Margin="12,0"/>
+        </StackPanel>
         <Border Style="{StaticResource Card}">
           <DockPanel>
             <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
@@ -389,9 +418,16 @@
             </DataGrid>
           </DockPanel>
         </Border>
+        </DockPanel>
       </TabItem>
 
       <TabItem Header="{local:T 'Categories'}" x:Name="CategoriesTab">
+        <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="14,6,14,2">
+          <TextBlock Text="{local:T 'Period'}" Style="{StaticResource Quiet}" Margin="0,0,8,0"/>
+          <ComboBox Width="170" ItemsSource="{Binding ItemsSource, ElementName=PeriodBox}" SelectedIndex="{Binding SelectedIndex, ElementName=PeriodBox, Mode=TwoWay}" AutomationProperties.Name="{local:T 'Period'}"/>
+          <TextBlock Text="{Binding Text, ElementName=PeriodText}" Style="{StaticResource Quiet}" Margin="12,0"/>
+        </StackPanel>
         <Grid>
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
           <Border Style="{StaticResource Card}">
@@ -436,10 +472,22 @@
             </Border>
           </Grid>
         </Grid>
+        </DockPanel>
       </TabItem>
 
-      <TabItem Header="{local:T 'Months'}">
+      <TabItem Header="{local:T 'History'}" x:Name="HistoryTab">
+        <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="14,6,14,2">
+          <ComboBox x:Name="HistoryBox" Width="170" SelectionChanged="OnHistoryChanged" Margin="0,0,16,0" AutomationProperties.Name="{local:T 'History'}"/>
+          <StackPanel x:Name="HistoryPeriod" Orientation="Horizontal">
+            <TextBlock Text="{local:T 'Period'}" Style="{StaticResource Quiet}" Margin="0,0,8,0"/>
+            <ComboBox Width="170" ItemsSource="{Binding ItemsSource, ElementName=PeriodBox}" SelectedIndex="{Binding SelectedIndex, ElementName=PeriodBox, Mode=TwoWay}" AutomationProperties.Name="{local:T 'Period'}"/>
+            <TextBlock Text="{Binding Text, ElementName=PeriodText}" Style="{StaticResource Quiet}" Margin="12,0"/>
+          </StackPanel>
+          <TextBlock x:Name="YearsNote" Style="{StaticResource Quiet}" Visibility="Collapsed"/>
+        </StackPanel>
         <Border Style="{StaticResource Card}">
+          <Grid>
           <DataGrid x:Name="MonthsGrid" Style="{StaticResource Table}" MouseDoubleClick="OnMonthDoubleClick">
             <DataGrid.Columns>
               <DataGridTextColumn Header="{local:T 'Month'}" Binding="{Binding MonthDate, StringFormat=yyyy-MM}" SortMemberPath="MonthDate" Width="120" ElementStyle="{StaticResource Cell}"/>
@@ -450,7 +498,10 @@
               <DataGridTextColumn Header="{local:T 'Total balance'}" Binding="{Binding NetWorth, StringFormat=N2}" Width="140" ElementStyle="{StaticResource Num}" HeaderStyle="{StaticResource NumHeader}"/>
             </DataGrid.Columns>
           </DataGrid>
+          <DataGrid x:Name="YearsGrid" Style="{StaticResource Table}" Visibility="Collapsed"/>
+          </Grid>
         </Border>
+        </DockPanel>
       </TabItem>
 
       <TabItem Header="{local:T 'Investments'}" x:Name="InvestmentsTab">
@@ -626,15 +677,6 @@
             </DockPanel>
           </Border>
         </Grid>
-      </TabItem>
-
-      <TabItem Header="{local:T 'Year by year'}">
-        <Border Style="{StaticResource Card}">
-          <DockPanel>
-            <TextBlock x:Name="YearsNote" DockPanel.Dock="Top" Style="{StaticResource Quiet}" Margin="0,0,0,8"/>
-            <DataGrid x:Name="YearsGrid" Style="{StaticResource Table}"/>
-          </DockPanel>
-        </Border>
       </TabItem>
     </TabControl>
 

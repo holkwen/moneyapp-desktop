@@ -58,12 +58,12 @@ public partial class MainWindow
         Kind? kind = (KindBox.SelectedItem as KindItem)?.Kind;
         string? account = Choice(AccountBox), category = Choice(CategoryBox), sub = Choice(SubcategoryBox);
         string search = SearchBox.Text, min = MinBox.Text, max = MaxBox.Text;
-        var (month, finding) = (_month, Findings.SelectedIndex);
+        var (month, behind, wide, finding) = (_month, _behind, _wide, Findings.SelectedIndex);
         if (!Load(_path!)) return false;
 
         void Select(ComboBox box, string? value) { if (value != null && box.Items.Contains(value)) box.SelectedItem = value; }
         _busy = true;
-        (SearchBox.Text, MinBox.Text, MaxBox.Text, _month) = (search, min, max, month);
+        (SearchBox.Text, MinBox.Text, MaxBox.Text, _month, _behind, _wide) = (search, min, max, month, behind, wide);
         if (kind != null) KindBox.SelectedItem = KindBox.Items.Cast<KindItem>().FirstOrDefault(i => i.Kind == kind);
         Select(AccountBox, account);
         Select(CategoryBox, category);

@@ -166,6 +166,8 @@ class P
                 var cut = Texts(hero).Concat(Texts(tiles)).Where(t => System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(t) != null).Select(t => t.Text).ToList();
                 Check($"tiles in {lang.Code} at {width}", Texts(hero).Count() == 9 && Texts(tiles).Count() == 15 && cut.Count == 0, string.Join(" | ", cut));
                 var seen = Texts(bars).Where(t => t.IsVisible).ToList();
+                var (scroll, chart, accounts) = ((ScrollViewer)w.FindName("OverviewScroll"), (FrameworkElement)w.FindName("FlowChart"), (FrameworkElement)w.FindName("Accounts"));
+                Check($"chart and accounts have room in {lang.Code} at {width}", chart.ActualHeight >= 80 && accounts.ActualHeight >= 100 && scroll.ScrollableHeight > 0 == (width != 1320), $"chart {chart.ActualHeight}, accounts {accounts.ActualHeight}, scrolls {scroll.ScrollableHeight}");
                 double bottom = seen.Count == 0 ? 0 : seen.Max(t => t.TranslatePoint(new(0, t.ActualHeight), bars).Y);
                 Check($"largest categories in {lang.Code} at {width}", (width == 1320 ? seen.Count == 20 : seen.Count >= 4) && bottom <= bars.ActualHeight + 0.5 && seen.All(t => System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(t) == null), $"{seen.Count / 2} bars, {bottom} of {bars.ActualHeight}");
                 if (a.Length > 0 && lang.Code is "de" or "en" or "el") Shot(w, System.IO.Path.Combine(a[0], $"tiles-{lang.Code}-{width}.png"));

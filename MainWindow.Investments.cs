@@ -273,7 +273,7 @@ public partial class MainWindow
         var (total, other, brokers) = p.Wealth(ledger);
         var dates = p.Holdings.Where(h => h.Now != null).Select(h => h.Now!.Time).ToList();
         return new(L.T("Total wealth"), Money.Whole(total), dates.Count == 0 ? L.T("securities at cost, no prices yet") : L.F("with prices of {0:d}", dates.Max()), Theme.Get("Ink2"),
-            string.Join("\n", brokers.Select(b => $"{b.Broker}: {Money.Full(b.Total)}").Append(L.F("All other accounts: {0}", Money.Full(other))).Append(L.T("Always today's value, whatever period is selected"))));
+            string.Join("\n", brokers.Select(b => $"{b.Broker}: {Money.Full(b.Total)}").Append(L.F("All other accounts: {0}", Money.Full(other)))));
     }
 
     private void ShowInvestments()
@@ -286,7 +286,7 @@ public partial class MainWindow
             return;
         }
         p.SetPrices(_prices);
-        if (_ledger is { } ledger && Selected is { } period) BuildTiles(ledger, period);
+        if (_ledger is { } ledger) BuildNow(ledger);
         var quiet = Theme.Get("Ink2");
         var open = p.Holdings.Where(h => h.IsOpen).ToList();
         var priced = open.Where(h => h.Now != null).ToList();

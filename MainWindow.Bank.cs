@@ -372,7 +372,6 @@ public partial class MainWindow
     private void OnShowMonth(object sender, RoutedEventArgs e)
     {
         if (Findings.SelectedItem is not Finding f) return;
-        PeriodBox.SelectedItem = PeriodBox.Items.Cast<Period>().First(p => p.Name == L.T("All time"));
         ShowTransactions(account: f.Account, month: new DateOnly(f.When.Year, f.When.Month, 1));
     }
 }

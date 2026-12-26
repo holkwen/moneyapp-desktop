@@ -41,6 +41,7 @@ public static class Theme
         Set("Investment", "#5f86b8", "#86aede");
         Set("Good", "#17694f", "#7ccdb3");
         Set("Bad", "#a8432f", "#f0a08c");
+        Set("Warn", "#b86e00", "#f2b84b");
         // selected rows, ticks and default buttons in the app's green instead of the Windows accent colour
         foreach (var (key, opacity) in new[] { ("Default", 1.0), ("Secondary", 0.9), ("Tertiary", 0.8) })
         {

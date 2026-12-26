@@ -113,7 +113,7 @@ class P {
       typeof(MainWindow).GetField("_day", Any)!.SetValue(w, now.AddDays(-1)); Call("OnReturn", null, EventArgs.Empty); Check("looks again on a new day", F<DateOnly>(w, "_day") == now);
       // an entry with a later date that is more than there is
       var warning = (Button)w.FindName("LowButton"); Check("no warning while there is enough", warning.Visibility != Visibility.Visible);
-      w.Apply([new(null, new(now.AddDays(10), 20000, "Leisure", "", "Giro", "", "Boat"))], "x"); Idle(); Check("warning", warning.Visibility == Visibility.Visible && ((TextBlock)warning.Content).Text.StartsWith("Giro may fall below zero on "), (warning.Content as TextBlock)?.Text);
+      w.Apply([new(null, new(now.AddDays(10), 20000, "Leisure", "", "Giro", "", "Boat"))], "x"); Idle(); Check("warning", warning.Visibility == Visibility.Visible && ((TextBlock)w.FindName("LowText")).Text.StartsWith("Giro may fall below zero on "), ((TextBlock)w.FindName("LowText")).Text);
       var ahead = new RecurringWindow(w) { ShowActivated = false }; ahead.Show(); Idle(); Shot(ahead, "recur-outlook"); var lines = F<StackPanel>(ahead, "_low").Children.OfType<TextBlock>().Select(x => new System.Windows.Documents.TextRange(x.ContentStart, x.ContentEnd).Text).ToList(); ahead.Close();
       Check("lowest balance", lines.Count == 2 && lines[1].StartsWith("Giro: ") && lines[1].Contains("-") && lines[1].Contains(", after "), string.Join(" | ", lines));
       // a card that takes all it is owed from the account every month

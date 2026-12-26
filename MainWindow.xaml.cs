@@ -85,6 +85,7 @@ public partial class MainWindow : Window
     private ListCollectionView? _view;
     private Func<Transaction, bool> _filter = _ => true;
     private DateOnly? _month; // set by clicking a month in a chart
+    private bool _wide;       // the Transactions tab shows entries from outside the selected period
     private bool _busy;       // true while code, not the user, is changing the controls
 
     public MainWindow()
@@ -92,12 +93,14 @@ public partial class MainWindow : Window
         L.EnsureInit();
         InitializeComponent();
         FillUiLanguages();
+        FillViewBoxes();
         L.Changed += OnUiLanguageUpdated;
         Closed += (_, _) => L.Changed -= OnUiLanguageUpdated;
         RestoreLanguage();
         ConfirmStore = AskToStore;
         Activated += OnReturn;
         FlowChart.MonthClicked += m => ShowTransactions(month: m);
+        BalanceChart.MonthClicked += m => ShowTransactions(month: m);
         WorthChart.MonthClicked += m => ShowTransactions(month: m);
         CategoryChart.MonthClicked += m =>
             { if (Categories.SelectedItem is GroupRow c) ShowCategory(c.Name, month: m); };
@@ -113,6 +116,32 @@ public partial class MainWindow : Window
         _busy = was;
     }
 
+    private void FillViewBoxes()
+    {
+        static void Fill(ComboBox box, params string[] names)
+        {
+            int index = Math.Max(0, box.SelectedIndex);
+            box.ItemsSource = names;
+            box.SelectedIndex = index;
+        }
+        Fill(ChartBox, L.T("Income and expenses by month (refunds deducted)"), L.T("Total balance at month end"));
+        Fill(HistoryBox, L.T("Months"), L.T("Year by year"));
+    }
+
+    private void OnHistoryChanged(object sender, SelectionChangedEventArgs e)
+    {
+        bool years = HistoryBox.SelectedIndex == 1; // always every year, so without the period
+        MonthsGrid.Visibility = HistoryPeriod.Visibility = years ? Visibility.Collapsed : Visibility.Visible;
+        YearsGrid.Visibility = YearsNote.Visibility = years ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnChartChanged(object sender, SelectionChangedEventArgs e)
+    {
+        bool balance = ChartBox.SelectedIndex == 1;
+        FlowChart.Visibility = FlowLegend.Visibility = balance ? Visibility.Collapsed : Visibility.Visible;
+        BalanceChart.Visibility = balance ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void OnUiLanguageChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_busy || UiLanguageBox.SelectedItem is not UiLanguage lang) return;
@@ -122,6 +151,7 @@ public partial class MainWindow : Window
     private void OnUiLanguageUpdated()
     {
         FillUiLanguages();
+        FillViewBoxes();
         RefreshCategoryLanguageBox();
         if (_ledger == null)
         {
@@ -326,7 +356,7 @@ public partial class MainWindow : Window
     private void OnPeriodChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_busy) return;
-        _month = null;
+        (_month, _behind, _wide) = (null, null, false);
         RefreshAll();
     }
 
@@ -340,13 +370,12 @@ public partial class MainWindow : Window
         FlowChart.Show(axis, new(L.T("Income"), "Income", months.Select(m => m.Income).ToList()),
                              new(L.T("Expenses"), "Expense", months.Select(m => m.Expense).ToList()));
         var outlook = period.To >= ledger.Last ? Known(ledger) : null; // in earlier periods, nothing is to come
-        WorthChart.Ahead = outlook != null && period.To <= outlook.End ? Total(ledger, outlook) : null; // the balance may already include later entries
-        WorthChart.Show(axis, new Series(L.T("Total balance"), "HeroLine", months.Select(m => m.NetWorth).ToList()));
+        BalanceChart.Show(axis, new Series(L.T("Total balance"), "Accent", months.Select(m => m.NetWorth).ToList()));
         MonthsGrid.ItemsSource = months.Reverse().ToList();
 
+        BuildNow(ledger);
         BuildTiles(ledger, period);
         BuildAccounts(ledger, period, outlook);
-        BuildComing(Known(ledger));
         var top = Groups(ledger.In(period).Where(t => t.Flow == Flow.Expense), t => t.Category, null);
         double max = top.Count == 0 ? 1 : Math.Max(1, (double)top[0].Amount);
         TopCategories.ItemsSource = top.Where(g => g.Amount > 0).Take(10).Select(g => new BarItem(g.Name, Money.Whole(g.Amount),
@@ -354,6 +383,22 @@ public partial class MainWindow : Window
             new GridLength((double)g.Amount, GridUnitType.Star), new GridLength(Math.Max(0, max - (double)g.Amount), GridUnitType.Star))).ToList();
         BuildCategories();
         RefreshTransactions();
+    }
+
+    /// <summary>The top of the overview: how things stand now, whatever period is selected.</summary>
+    private void BuildNow(Ledger ledger)
+    {
+        var outlook = Known(ledger);
+        var recent = ledger.Months(ledger.Periods()[0]); // the last 12 months
+        WorthChart.Ahead = outlook != null && ledger.Last <= outlook.End ? Total(ledger, outlook) : null; // the balance may already include later entries
+        WorthChart.Show(recent.Select(m => m.Month).ToList(), new Series(L.T("Total balance"), "HeroLine", recent.Select(m => m.NetWorth).ToList()));
+        HeroTiles.ItemsSource = new[]
+        {
+            new Tile(L.T("Total balance"), Money.Whole(ledger.Worth(ledger.Last).Values.Sum()), L.F("on {0:d}", ledger.Last), Theme.Get("Ink2"), L.T("All accounts as entered in the app")),
+            WealthTile(ledger),
+            outlook != null ? ExpectedTile(ledger, outlook) : null,
+        }.OfType<Tile>().ToList();
+        BuildComing(outlook);
     }
 
     private void BuildTiles(Ledger ledger, Period period)
@@ -373,14 +418,8 @@ public partial class MainWindow : Window
                 change == 0 ? quiet : Theme.Get(change > 0 == upIsGood ? "Good" : "Bad"));
         }
 
-        decimal worth = ledger.Worth(period.To).Values.Sum(), saved = income - expense;
+        decimal saved = income - expense;
         int days = period.To.DayNumber - period.From.DayNumber + 1;
-        HeroTiles.ItemsSource = new[]
-        {
-            new Tile(L.T("Total balance"), Money.Whole(worth), L.F("on {0:d}", period.To), quiet, L.T("All accounts as entered in the app")),
-            WealthTile(ledger),
-            period.To >= ledger.Last && Known(ledger) is { } outlook ? ExpectedTile(ledger, outlook) : null,
-        }.OfType<Tile>().ToList();
         Tiles.ItemsSource = new[]
         {
             WithChange(L.T("Income"), income, Flow.Income, true),
@@ -529,7 +568,10 @@ public partial class MainWindow : Window
         decimal? min = Number(MinBox), max = Number(MaxBox);
         var month = _month;
         var behind = _behind;
-        _filter = t => period.Contains(t.Date)
+        bool wide = _wide;
+        WideButton.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
+        TransactionsPeriod.Visibility = TransactionsPeriodText.Visibility = wide ? Visibility.Collapsed : Visibility.Visible;
+        _filter = t => (wide || period.Contains(t.Date))
             && (behind == null || behind(t))
             && (month is not { } m || (t.Date.Year == m.Year && t.Date.Month == m.Month))
             && (kind == null || t.Kind == kind)
@@ -571,8 +613,7 @@ public partial class MainWindow : Window
     {
         bool was = _busy;
         _busy = true;
-        _month = null;
-        _behind = null;
+        (_month, _behind, _wide) = (null, null, false);
         SearchBox.Text = MinBox.Text = MaxBox.Text = "";
         KindBox.SelectedIndex = AccountBox.SelectedIndex = CategoryBox.SelectedIndex = 0;
         FillSubcategories();
@@ -586,6 +627,9 @@ public partial class MainWindow : Window
         RefreshTransactions();
     }
 
+    /// <summary>Entries to show may be outside the selected period. That stays as it is, and only this list looks at all time.</summary>
+    private void Widen(Func<Transaction, bool> wanted) => _wide = Selected is { } period && _ledger!.Entries.Any(t => !period.Contains(t.Date) && wanted(t));
+
     public void ShowTransactions(Kind? kind = null, string? category = null, string? subcategory = null, string? account = null, DateOnly? month = null)
     {
         if (_ledger == null) return;
@@ -596,6 +640,7 @@ public partial class MainWindow : Window
         if (category != null) { CategoryBox.SelectedItem = category; FillSubcategories(); }
         if (subcategory != null) SubcategoryBox.SelectedItem = subcategory;
         _month = month;
+        if (month is { } m) Widen(t => t.Date.Year == m.Year && t.Date.Month == m.Month);
         _busy = false;
         RefreshTransactions();
         Tabs.SelectedItem = TransactionsTab;

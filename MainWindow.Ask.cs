@@ -266,9 +266,9 @@ public partial class MainWindow
 
     private void ShowBehind(string title, Func<Transaction, bool> filter)
     {
-        PeriodBox.SelectedItem = PeriodBox.Items.Cast<Period>().First(p => p.Name == L.T("All time"));
         ResetFilters();
         (_behind, _behindText) = (filter, title);
+        Widen(filter);
         RefreshTransactions();
         Tabs.SelectedItem = TransactionsTab;
     }

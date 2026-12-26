@@ -41,6 +41,25 @@ class P {
       if (!dark) { SavedPassword.Write(a[5]); w.Load(a[4]); ((TextBlock)w.FindName("Status")).Text = ""; Shot("guide"); w.Load(a[0]); } // with groups and without the path
       if (dark) { tabs.SelectedIndex = 2; Shot("2-categories"); }
       else { for (int i=1;i<tabs.Items.Count;i++) { tabs.SelectedIndex=i; Shot(i+"-tab"); }
+        void Check(string what, bool ok, object? got = null) { if (!ok) fails++; Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}{(ok ? "" : $": {got}")}"); }
+        // the top of the overview is about now; the period counts for everything below it and is the same on all tabs that use it
+        static IEnumerable<ComboBox> Boxes(DependencyObject o) => LogicalTreeHelper.GetChildren(o).OfType<DependencyObject>().SelectMany(c => c is ComboBox b ? [b] : Boxes(c));
+        string Now() => string.Join(" | ", ((ItemsControl)w.FindName("HeroTiles")).Items.Cast<Tile>()); string Below() => string.Join(" | ", ((ItemsControl)w.FindName("Tiles")).Items.Cast<Tile>());
+        var all = tabs.Items.Cast<TabItem>().Select(t => Boxes(t).Where(b => b.ItemsSource is IReadOnlyList<Period>).ToList()).ToList();
+        Check("the first four tabs show the period, the others do not", all.Select(b => b.Count).SequenceEqual([1, 1, 1, 1, 0, 0, 0]), string.Join(",", all.Select(b => b.Count)));
+        var (now, below, last) = (Now(), Below(), box.Items.Count - 1); all[2][0].SelectedIndex = last;
+        Check("a period chosen on one tab counts on all", all.Take(4).All(b => b[0].SelectedIndex == last), string.Join(",", all.Take(4).Select(b => b[0].SelectedIndex)));
+        Check("an earlier period changes only what is below", Now() == now && Below() != below, Now());
+        w.Load(a[0]); Check("the period stays after loading again", all.Take(4).All(b => b[0].SelectedIndex == last), string.Join(",", all.Take(4).Select(b => b[0].SelectedIndex)));
+        tabs.SelectedIndex = 0; ((ComboBox)w.FindName("ChartBox")).SelectedIndex = 1; Shot("6-earlier"); ((ComboBox)w.FindName("ChartBox")).SelectedIndex = 0;
+        // entries from outside the period are shown without changing it
+        bool Seen(string n) => ((UIElement)w.FindName(n)).Visibility == Visibility.Visible; var list = (DataGrid)w.FindName("Transactions"); var nov = new DateOnly(2026, 11, 1);
+        w.ShowTransactions(month: nov); Check("a month outside the period", list.Items.Count > 0 && list.Items.Cast<Transaction>().All(t => t.Date.Year == 2026 && t.Date.Month == 11) && box.SelectedIndex == last && Seen("WideButton") && !Seen("TransactionsPeriod"), list.Items.Count); Shot("7-outside");
+        ((Button)w.FindName("WideButton")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Check("back to the period", list.Items.Count > 0 && list.Items.Cast<Transaction>().All(t => ((Period)box.SelectedItem).Contains(t.Date)) && !Seen("WideButton") && Seen("TransactionsPeriod"));
+        w.ShowTransactions(month: nov); box.SelectedIndex = 0; Check("choosing a period ends it", !Seen("WideButton") && list.Items.Cast<Transaction>().Any(t => t.Date.Month != 11));
+        w.ShowTransactions(month: nov); Check("a month inside the period needs nothing", list.Items.Count > 0 && !Seen("WideButton"));
+        tabs.SelectedItem = w.FindName("HistoryTab"); var history = (ComboBox)w.FindName("HistoryBox"); Check("history by month, with the period", Seen("MonthsGrid") && Seen("HistoryPeriod") && !Seen("YearsGrid"));
+        history.SelectedIndex = 1; Check("history by year, without it", !Seen("MonthsGrid") && !Seen("HistoryPeriod") && Seen("YearsGrid") && Seen("YearsNote") && ((DataGrid)w.FindName("YearsGrid")).Items.Count > 4); Shot("3-years"); history.SelectedIndex = 0;
         box.SelectedIndex = 2; tabs.SelectedIndex = 0; Shot("6-alltime");
         var cats = (DataGrid)w.FindName("Categories"); cats.SelectedIndex = cats.Items.Count - 1; tabs.SelectedIndex = 2; Shot("8-refunds");
         ((ComboBox)w.FindName("FlowBox")).SelectedIndex = 2; Shot("9-invest");
