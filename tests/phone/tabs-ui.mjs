@@ -64,6 +64,7 @@ try {
   await a.click("History"); await a.js("[...document.querySelectorAll('#view button')].find(b => /7[.,]773[.,]03/.test(b.innerText))?.click()"); await sleep(300); await a.click("Delete"); await sleep(400); await add(b, "8"); await sleep(400);
   s = await stored(a); check("a deletion is remembered after a change in the other tab", s.deleted === start.deleted + 1 && !s.cents.includes(777303), JSON.stringify([s.deleted, s.cents.includes(777303)]));
   await b.click("Add"); await b.type("#amount", "55"); await add(a, "9"); await sleep(400); check("half-typed entry in the other tab stays", await b.js("document.querySelector('#amount').value") === "55");
+  check("scrolling pages show no scrollbar and stay in place", await a.js("(() => { const m = document.querySelector('main'), p = document.createElement('p'); p.style.height = '3000px'; m.append(p); const ok = m.scrollHeight > m.clientHeight && m.offsetWidth === m.clientWidth && m.offsetWidth === innerWidth; p.remove(); return ok; })()"));
   check("no script errors", problems.length === 0, problems.join("\n"));
 } catch (e) { fails++; console.log("FAIL", e.message, problems); }
 console.log("failures", fails); stop(fails);
